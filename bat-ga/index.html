@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Bắt Gà">
+  <meta name="theme-color" content="#3cbcfc">
+  <meta name="format-detection" content="telephone=no">
+  <title>Ném Vòng Bắt Gà</title>
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <link rel="icon" type="image/png" href="icon-180.png">
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="screen"></canvas>
+
+  <!-- Thanh trên: màn chơi + nút âm thanh -->
+  <div id="topbar">
+    <div id="roundLabel" class="pill">MÀN 1</div>
+    <button id="muteBtn" class="pill" aria-label="Bật/tắt âm thanh">♪ BẬT</button>
+  </div>
+
+  <!-- Thanh dưới: số vòng, bảng bắt gà, điểm -->
+  <div id="hud">
+    <div class="box">
+      <div class="lbl">VÒNG</div>
+      <div id="ringIcons"></div>
+    </div>
+    <div class="box grow">
+      <div id="marks"></div>
+      <div class="lbl" id="needLabel">CẦN BẮT 6 CON</div>
+    </div>
+    <div class="box">
+      <div id="score">000000</div>
+      <div class="lbl">ĐIỂM</div>
+    </div>
+  </div>
+
+  <div id="bubbles"></div>
+
+  <!-- Màn hình bắt đầu -->
+  <div id="title" class="overlay">
+    <div class="panel">
+      <h1>NÉM VÒNG<br><span>BẮT GÀ</span></h1>
+      <p class="how">Chạm vào con gà để ném vòng vào cổ nó.<br>Mỗi con gà chỉ có <b>3 vòng</b>!</p>
+      <p class="tip">Mẹo: vòng bay mất một chút thời gian,<br>hãy ném <b>đón đầu</b> con gà.</p>
+      <table class="types">
+        <tr><td><canvas class="icon" data-type="hen"></canvas></td><td>Gà mái</td><td>500</td></tr>
+        <tr><td><canvas class="icon" data-type="rooster"></canvas></td><td>Gà trống</td><td>1000</td></tr>
+        <tr><td><canvas class="icon" data-type="golden"></canvas></td><td>Gà vàng</td><td>2500</td></tr>
+      </table>
+      <button id="startBtn" class="big">BẮT ĐẦU</button>
+      <p class="hi">KỶ LỤC: <span id="hiTitle">0</span></p>
+      <p class="ios-hint" id="iosHint">Mẹo: bấm <b>Chia sẻ → Thêm vào MH chính</b> để chơi toàn màn hình.</p>
+    </div>
+  </div>
+
+  <!-- Thông báo giữa màn -->
+  <div id="banner" class="overlay hidden">
+    <div class="panel small"><div id="bannerText">MÀN 1</div><div id="bannerSub"></div></div>
+  </div>
+
+  <!-- Thua -->
+  <div id="gameover" class="overlay hidden">
+    <div class="panel">
+      <h2>THUA RỒI!</h2>
+      <p id="goReason">Bắt được 4/10 con, cần 6 con.</p>
+      <p class="final">ĐIỂM: <span id="goScore">0</span></p>
+      <p class="hi" id="goHi">KỶ LỤC: 0</p>
+      <button id="againBtn" class="big">CHƠI LẠI</button>
+    </div>
+  </div>
+
+  <!-- Tạm dừng -->
+  <div id="paused" class="overlay hidden">
+    <div class="panel small"><div>TẠM DỪNG</div><button id="resumeBtn" class="big">CHƠI TIẾP</button></div>
+  </div>
+
+  <script src="sprites.js"></script>
+  <script src="audio.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>

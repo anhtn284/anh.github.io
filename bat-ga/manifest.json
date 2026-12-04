@@ -1,0 +1,10 @@
+{
+  "name": "Ném Vòng Bắt Gà",
+  "short_name": "Bắt Gà",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#3cbcfc",
+  "theme_color": "#3cbcfc",
+  "icons": [{ "src": "icon-180.png", "sizes": "180x180", "type": "image/png" }]
+}
