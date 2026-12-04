@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Bắt Gà">
+  <meta name="theme-color" content="#3cbcfc">
+  <meta name="format-detection" content="telephone=no">
+  <title>Ném Vòng Bắt Gà</title>
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <link rel="icon" type="image/png" href="icon-180.png">
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="screen"></canvas>
+  <div id="views"></div>
+
+  <!-- Thanh trên (1 người) -->
+  <div id="topbar">
+    <div id="modeLabel" class="pill">MÀN 1</div>
+    <div class="right">
+      <button id="pauseBtn" class="pill" aria-label="Tạm dừng">II</button>
+      <button id="muteBtn" class="pill" aria-label="Bật/tắt âm thanh">♪ BẬT</button>
+    </div>
+  </div>
+  <!-- Nút tạm dừng giữa màn hình (2 người) -->
+  <div id="midbar"><button id="pauseBtn2" class="pill" aria-label="Tạm dừng">II</button></div>
+
+  <!-- Menu chính -->
+  <div id="title" class="overlay">
+    <div class="panel">
+      <h1>NÉM VÒNG<br><span>BẮT GÀ</span></h1>
+      <p class="how">Nhấn giữ vòng, <b>hất tay</b> về phía con gà rồi thả ra.<br>Hất càng mạnh, vòng bay càng xa. Tròng trúng cổ là bắt được!</p>
+      <div class="types">
+        <span><canvas class="icon" data-type="hen"></canvas>Gà mái <b>500</b></span>
+        <span><canvas class="icon" data-type="rooster"></canvas>Gà trống <b>1000</b></span>
+        <span><canvas class="icon" data-type="golden"></canvas>Gà vàng <b>2500</b></span>
+      </div>
+      <div class="types special">
+        <span><canvas class="icon" data-type="cap"></canvas><canvas class="icon" data-type="iron"></canvas><canvas class="icon" data-type="spider"></canvas>Gà siêu anh hùng: ném <b>2 lần</b>, điểm <b>x2</b></span>
+        <span><canvas class="icon" data-type="beo"></canvas><canvas class="icon" data-type="nhot"></canvas>Boss Beo / Nhót cuối lượt: ném <b>5 lần</b> trong 10 giây · bắt được là <b>qua màn</b> / <b>+10000</b></span>
+      </div>
+      <div class="modes">
+        <button class="mode" data-mode="classic"><b>CỔ ĐIỂN</b><small>Qua từng màn · mỗi con gà 3 vòng</small></button>
+        <button class="mode" data-mode="time"><b>NÉM THEO GIỜ</b><small>45 giây · 200 con gà · vòng không giới hạn</small></button>
+        <button class="mode" data-mode="versus"><b>2 NGƯỜI ĐẤU</b><small>1 vs 1 · tranh nhau chung đàn gà</small></button>
+      </div>
+      <p class="hi">KỶ LỤC · Cổ điển: <span id="hiClassic">0</span> · Theo giờ: <span id="hiTime">0</span></p>
+      <p class="ios-hint" id="iosHint">Mẹo: bấm <b>Chia sẻ → Thêm vào MH chính</b> để chơi toàn màn hình.</p>
+    </div>
+  </div>
+
+  <!-- Cài đặt 2 người -->
+  <div id="vsSetup" class="overlay hidden">
+    <div class="panel">
+      <h2 class="y">2 NGƯỜI ĐẤU</h2>
+      <p class="how">90 giây, chung một đàn gà. Ai tròng cổ trước thì được con đó.<br>Nhiều điểm hơn là thắng!</p>
+      <p class="teamrow" id="teamP1">Người 1 chọn đội:</p>
+      <div class="teams">
+        <button data-team="0">ĐỘI BEO</button>
+        <button data-team="1">ĐỘI NHÓT</button>
+      </div>
+      <p class="teamnote" id="teamNote"></p>
+      <div class="seg">
+        <button data-layout="opposite"><b>ĐỐI DIỆN</b><small>iPad · điện thoại</small></button>
+        <button data-layout="side"><b>CHUNG MÀN HÌNH</b><small>Máy tính</small></button>
+      </div>
+      <p class="ctrl" id="ctrlText"></p>
+      <button id="vsStart" class="big">BẮT ĐẦU</button><br>
+      <button id="vsBack" class="link">← Quay lại</button>
+    </div>
+  </div>
+
+  <!-- Kết quả 1 người -->
+  <div id="gameover" class="overlay hidden">
+    <div class="panel">
+      <h2 id="goTitle">THUA RỒI!</h2>
+      <div id="goLines"></div>
+      <p class="final">ĐIỂM: <span id="goScore">0</span></p>
+      <p class="hi" id="goHi">KỶ LỤC: 0</p>
+      <button id="againBtn" class="big">CHƠI LẠI</button><br>
+      <button id="menuBtn" class="link">Về menu</button>
+    </div>
+  </div>
+
+  <!-- Tạm dừng -->
+  <div id="paused" class="overlay hidden">
+    <div class="panel small">
+      <div>TẠM DỪNG</div>
+      <button id="resumeBtn" class="big">CHƠI TIẾP</button><br>
+      <button id="quitBtn" class="link">Về menu</button>
+    </div>
+  </div>
+
+  <script src="sprites.js"></script>
+  <script src="scene.js"></script>
+  <script src="audio.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
