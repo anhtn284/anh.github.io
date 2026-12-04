@@ -1,14 +1,18 @@
-/* ===== Ném Vòng Bắt Gà – logic game ===== */
+/* ===== Ném Vòng Bắt Gà – logic game =====
+   Chế độ: cổ điển (qua màn), theo giờ (90 giây), 2 người đấu (chung một đàn gà).
+   Ném vòng: nhấn giữ, hất tay về phía con gà rồi thả. Hất càng mạnh vòng bay càng xa. */
 'use strict';
 
 (() => {
   const $ = (id) => document.getElementById(id);
   const screen = $('screen');
   const sctx = screen.getContext('2d');
-
-  // Canvas độ phân giải thấp (pixel thật của game)
+  // thế giới game (pixel thật), dùng chung cho mọi khung nhìn
   const low = document.createElement('canvas');
   const ctx = low.getContext('2d');
+  // bản sao cho từng khung nhìn (vẽ thêm phần riêng của mỗi người)
+  const vlow = document.createElement('canvas');
+  const vctx = vlow.getContext('2d');
 
   let W = 240, H = 180, SCALE = 4, DPR = 1;
   let grassTop = 140, groundY = 150;
@@ -17,177 +21,149 @@
   const rand = (a, b) => a + Math.random() * (b - a);
   const pick = (arr) => arr[(Math.random() * arr.length) | 0];
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const store = {
+    num(k) { try { return +(localStorage.getItem(k) || 0); } catch (e) { return 0; } },
+    set(k, v) { try { localStorage.setItem(k, String(v)); } catch (e) { /* bỏ qua */ } },
+  };
+  const fmt = (n) => n.toLocaleString('vi-VN');
+  const fmtTime = (t) => { const s = Math.ceil(t); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 
   const TYPES = {
     hen:     { score: 500,  speed: 42 },
     rooster: { score: 1000, speed: 62 },
     golden:  { score: 2500, speed: 88 },
   };
-  const TYPE_NAMES = { hen: 'GÀ MÁI', rooster: 'GÀ TRỐNG', golden: 'GÀ VÀNG' };
+  const TIMED_LEN = 90;
+  const FLICK = 0.32;          // hất 1 chiều cao màn hình/giây → vòng bay ~1/3 màn hình
+  const RING_COL = [['#f8c800', '#e02010'], ['#ffffff', '#2068f8']];
 
   const TAUNTS = ['Lêu lêu!', 'Hụt rồi nhé!', 'Bắt được tui đâu!', 'Cục ta cục tác!', 'Lêu lêu ~'];
   const DOG_LINES = ['Hứ!', 'Chậc chậc...', 'Tay mơ quá!', 'Gà thôi mà cũng hụt?', 'Ném thế à?', 'Haizz...'];
 
-  /* ---------------- Kích thước & bố cục (hợp iPhone/iPad) ---------------- */
-  function resize() {
+  /* ================= Khung nhìn (1 người: 1 khung, 2 người: 2 khung) ================= */
+  let views = [];
+  let layout = 'single';              // single | side (cạnh nhau) | opposite (đối diện)
+  const viewsEl = $('views');
+
+  function makeView(player) {
+    const el = document.createElement('div');
+    el.className = 'view';
+    el.innerHTML = '<div class="vtag"></div><div class="vbub"></div><div class="vmsg hidden"></div><div class="vhud"></div>';
+    viewsEl.appendChild(el);
+    return {
+      player, el, hintT: 0,
+      hud: el.querySelector('.vhud'), bub: el.querySelector('.vbub'),
+      msg: el.querySelector('.vmsg'), tag: el.querySelector('.vtag'),
+      x: 0, y: 0, w: 0, h: 0, rot: 0, m: [1, 0, 0, 1, 0, 0], pw: 0, ph: 0,
+    };
+  }
+
+  function setupViews(mode) {
+    clearBubbles();
+    viewsEl.innerHTML = '';
+    views = mode === 'versus' ? [makeView(0), makeView(1)] : [makeView(0)];
+    document.body.classList.toggle('vs', mode === 'versus');
+    document.body.classList.toggle('side', mode === 'versus' && layout === 'side');
+    document.body.classList.toggle('menu', mode === 'menu');
+    views.forEach((v) => buildHud(v, mode));
+    resize();
+  }
+
+  // đặt khung nhìn vào màn hình; rot = hướng người chơi nhìn (0, 90, 180, 270)
+  function place(v, x, y, w, h, rot) {
+    Object.assign(v, { x, y, w, h, rot });
+    let m;
+    if (rot === 0) m = [1, 0, 0, 1, x, y];
+    else if (rot === 180) m = [-1, 0, 0, -1, x + w, y + h];
+    else if (rot === 90) m = [0, 1, -1, 0, x + w, y];   // người ngồi cạnh trái
+    else m = [0, -1, 1, 0, x, y + h];                    // người ngồi cạnh phải
+    v.m = m;
+    const sideways = rot === 90 || rot === 270;
+    v.pw = sideways ? h : w;
+    v.ph = sideways ? w : h;
+    v.el.style.width = v.pw + 'px';
+    v.el.style.height = v.ph + 'px';
+    v.el.style.transform = 'matrix(' + m.join(',') + ')';
+    v.el.classList.toggle('single', views.length === 1);
+  }
+
+  function layoutViews() {
     const vw = window.innerWidth, vh = window.innerHeight;
+    if (views.length === 1) { place(views[0], 0, 0, vw, vh, 0); return; }
+    if (layout === 'side') {
+      const hw = Math.floor(vw / 2);
+      place(views[0], 0, 0, hw, vh, 0);
+      place(views[1], hw, 0, vw - hw, vh, 0);
+    } else if (vh >= vw) {
+      // máy dựng đứng: người 1 ngồi phía trên (quay ngược), người 2 phía dưới
+      const hh = Math.floor(vh / 2);
+      place(views[0], 0, 0, vw, hh, 180);
+      place(views[1], 0, hh, vw, vh - hh, 0);
+    } else {
+      // máy nằm ngang: hai người ngồi ở hai đầu máy
+      const hw = Math.floor(vw / 2);
+      place(views[0], 0, 0, hw, vh, 90);
+      place(views[1], hw, 0, vw - hw, vh, 270);
+    }
+  }
+
+  function resize() {
+    if (!views.length) return;
     DPR = Math.min(window.devicePixelRatio || 1, 3);
-    const devW = Math.round(vw * DPR), devH = Math.round(vh * DPR);
-    // Cạnh nhỏ nhất của màn hình ≈ 180 pixel game; hệ số phóng là số nguyên → pixel sắc nét
+    layoutViews();
+    const v0 = views[0];
+    const devW = Math.round(v0.pw * DPR), devH = Math.round(v0.ph * DPR);
+    // cạnh nhỏ của mỗi khung ≈ 180 pixel game; hệ số phóng nguyên → pixel sắc nét
     SCALE = Math.max(1, Math.round(Math.min(devW, devH) / 180));
     W = Math.ceil(devW / SCALE);
     H = Math.ceil(devH / SCALE);
-    low.width = W; low.height = H;
-    screen.width = devW; screen.height = devH;
-    screen.style.width = vw + 'px';
-    screen.style.height = vh + 'px';
+    low.width = vlow.width = W;
+    low.height = vlow.height = H;
+    screen.width = Math.round(window.innerWidth * DPR);
+    screen.height = Math.round(window.innerHeight * DPR);
+    screen.style.width = window.innerWidth + 'px';
+    screen.style.height = window.innerHeight + 'px';
 
-    const hudCss = $('hud').offsetHeight || 60;
-    const hudLow = Math.ceil(hudCss * DPR / SCALE);
-    groundY = H - hudLow - 4;
+    const hudCss = v0.hud.offsetHeight;
+    groundY = H - Math.ceil(hudCss * DPR / SCALE) - 4;
     grassTop = groundY - 16;
-    buildBackground();
-    // giữ gà trong khung khi xoay màn hình
+    ({ bg, fg } = Scene.build(W, H, grassTop, groundY));
     for (const c of S.chickens) {
       c.x = clamp(c.x, 12, W - 12);
       if (c.state === 'fly') c.y = clamp(c.y, 14, grassTop - 6);
     }
+    KB.x = clamp(KB.x || W / 2, 8, W - 8);
+    KB.y = clamp(KB.y || H * 0.4, 8, grassTop - 4);
   }
 
-  /* ---------------- Nền cảnh pixel ---------------- */
-  function buildBackground() {
-    bg = Sprites.makeCanvas(W, H);
-    const b = bg.getContext('2d');
-    const { disc, outlinedDisc, px } = Sprites;
-    // trời
-    const bands = ['#3cbcfc', '#54c4fc', '#68ccfc', '#80d4fc', '#a4e4fc'];
-    const bandH = Math.ceil(grassTop / bands.length);
-    bands.forEach((c, i) => px(b, 0, i * bandH, c, W, bandH + 1));
-    // mặt trời
-    disc(b, W - 26, 22, 10, 10, '#fce4a0');
-    disc(b, W - 26, 22, 8, 8, '#fcfcd0');
-    // mây
-    const rng = mulberry(7);
-    for (let i = 0; i < Math.max(3, W / 70); i++) {
-      const cx = rng() * W, cy = 18 + rng() * grassTop * 0.35;
-      for (let j = 0; j < 4; j++) disc(b, cx + j * 7 - 10, cy + (j % 2 ? -3 : 0), 7, 5, '#ffffff');
-      px(b, cx - 16, cy + 2, '#ffffff', 34, 3);
-    }
-    // đồi xa
-    for (let x = 0; x < W; x++) {
-      const h = 26 + Math.sin(x / 23) * 6 + Math.sin(x / 9 + 1) * 2;
-      px(b, x, grassTop - h, '#58d854', 1, h);
-      const h2 = 14 + Math.sin(x / 31 + 2) * 5;
-      px(b, x, grassTop - h2, '#00a844', 1, h2);
-    }
-    px(b, 0, grassTop, '#00a844', W, H - grassTop);
-    // hàng rào gỗ
-    const fy = grassTop - 12;
-    px(b, 0, fy + 2, '#000', W, 3); px(b, 0, fy + 3, '#c87c3c', W, 1);
-    px(b, 0, fy + 7, '#000', W, 3); px(b, 0, fy + 8, '#c87c3c', W, 1);
-    for (let x = 3; x < W; x += 14) {
-      px(b, x, fy - 1, '#000', 4, 14);
-      px(b, x + 1, fy, '#e0a060', 2, 13);
-    }
-    // chuồng gà bên phải
-    if (W > 150) drawCoop(b, W - 52, grassTop);
-    // cây bên trái
-    drawTree(b, 18, grassTop);
-
-    // tiền cảnh: cỏ cao (vẽ đè lên gà để gà như chui từ bụi ra)
-    fg = Sprites.makeCanvas(W, H);
-    const f = fg.getContext('2d');
-    px(f, 0, grassTop + 6, '#000', W, 1);
-    px(f, 0, grassTop + 7, '#00a800', W, groundY - grassTop);
-    const r2 = mulberry(3);
-    const base = grassTop + 8;
-    // các ngọn cỏ hình tam giác, viền đen ở đỉnh
-    for (let pass = 0; pass < 2; pass++) {
-      for (let x0 = (pass ? 2 : 0); x0 < W + 4; x0 += 4) {
-        const peak = (pass ? 6 : 9) + ((r2() * 6) | 0);
-        const col = pass ? '#58d854' : '#00a800';
-        for (let dx = -3; dx <= 3; dx++) {
-          const h = peak - Math.abs(dx) * 2;
-          if (h <= 0) continue;
-          const x = x0 + dx;
-          px(f, x, base - h, '#000', 1, 1);
-          px(f, x, base - h + 1, col, 1, h);
-        }
-      }
-    }
-    px(f, 0, base, '#00a800', W, groundY - base);
-    for (let x = 0; x < W; x += 2) px(f, x + ((r2() * 2) | 0), base + 1 + ((r2() * (groundY - base - 1)) | 0), '#58d854', 1, 1);
-    // đất
-    px(f, 0, groundY, '#000', W, 1);
-    px(f, 0, groundY + 1, '#a0602c', W, H - groundY);
-    for (let i = 0; i < W * (H - groundY) / 25; i++) {
-      px(f, (r2() * W) | 0, groundY + 2 + ((r2() * (H - groundY)) | 0), '#7c4410', 2, 1);
-    }
-  }
-
-  function drawTree(b, x, base) {
-    const { disc, outlinedDisc, px } = Sprites;
-    const th = Math.min(base - 30, 70);
-    px(b, x - 4, base - th, '#000', 9, th);
-    px(b, x - 3, base - th, '#8c4c18', 7, th);
-    px(b, x - 1, base - th, '#b06828', 2, th);
-    const cy = base - th - 4;
-    outlinedDisc(b, x - 10, cy + 6, 12, 10, '#00a844');
-    outlinedDisc(b, x + 10, cy + 4, 13, 11, '#00a844');
-    outlinedDisc(b, x, cy - 8, 15, 12, '#00a844');
-    disc(b, x - 10, cy + 6, 12, 10, '#00a844');
-    disc(b, x + 10, cy + 4, 13, 11, '#00a844');
-    disc(b, x - 3, cy - 10, 9, 7, '#58d854');
-    disc(b, x + 10, cy + 1, 6, 5, '#58d854');
-  }
-
-  function drawCoop(b, x, base) {
-    const { px } = Sprites;
-    const w = 34, h = 22;
-    const y = base - h;
-    // mái
-    for (let i = 0; i < 12; i++) {
-      px(b, x - 3 + i, y - i, '#000', w + 6 - i * 2, 1);
-      px(b, x - 2 + i, y - i, i % 3 === 0 ? '#a01808' : '#d82800', w + 4 - i * 2, 1);
-    }
-    px(b, x, y, '#000', w, h);
-    px(b, x + 1, y + 1, '#c84c0c', w - 2, h - 1);
-    for (let i = 3; i < w - 2; i += 4) px(b, x + i, y + 1, '#a03808', 1, h - 1);
-    // cửa
-    px(b, x + 12, y + 8, '#000', 10, h - 8);
-    px(b, x + 13, y + 9, '#3c1c00', 8, h - 9);
-    px(b, x + 2, y + 5, '#000', 7, 6);
-    px(b, x + 3, y + 6, '#fce4a0', 5, 4);
-  }
-
-  function mulberry(a) {
-    return () => {
-      a |= 0; a = (a + 0x6D2B79F5) | 0;
-      let t = Math.imul(a ^ (a >>> 15), 1 | a);
-      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-  }
-
-  function loadHi() { try { return +(localStorage.getItem('batga_hi') || 0); } catch (e) { return 0; } }
-
-  /* ---------------- Trạng thái game ---------------- */
+  /* ================= Trạng thái ================= */
+  const newPlayer = () => ({ score: 0, caught: 0, combo: 0, best: 0 });
   const S = {
-    state: 'title', // title | intro | play | wavePause | dog | roundEnd | gameover
-    round: 1, score: 0, hi: loadHi(),
-    results: [], next: 0, rings: 3, waveTime: 0,
-    chickens: [], thrown: [], parts: [], pops: [], dog: null,
-    timer: 0, paused: false, flash: 0, shake: 0,
+    mode: 'menu', state: 'menu', paused: false,
+    round: 1, results: [], next: 0, rings: 3, waveTime: 0, waveMax: 1,
+    timeLeft: 0, elapsed: 0, spawnT: 0, lastTick: 0, lastTaunt: 0,
+    players: [newPlayer(), newPlayer()],
+    chickens: [], thrown: [], parts: [], pops: [], dog: null, timer: 0, flash: 0,
+    hiClassic: store.num('batga_hi'), hiTime: store.num('batga_hi_time'),
   };
+  const KB = { x: 0, y: 0, charging: false, t: 0 };   // người chơi bàn phím (2 người, cạnh nhau)
+  const keys = new Set();
+  const drags = new Map();                              // pointerId → đang cầm vòng
 
+  const timed = () => S.mode === 'time' || S.mode === 'versus';
   function need() { return Math.min(9, 6 + Math.floor((S.round - 1) / 2)); }
-  function speedMul() { return Math.min(2.1, 1 + 0.12 * (S.round - 1)); }
-  function pairs() { return S.round >= 3; }
+  function speedMul() {
+    if (S.mode === 'classic') return Math.min(2.1, 1 + 0.12 * (S.round - 1));
+    if (timed()) return 0.9 + 0.6 * Math.min(1, S.elapsed / TIMED_LEN);
+    return 0.8;
+  }
+  function comboMult(c) { return c >= 10 ? 4 : c >= 6 ? 3 : c >= 3 ? 2 : 1; }
 
   function chooseType() {
+    const lvl = S.mode === 'classic' ? S.round : 1 + S.elapsed / 20;
     const r = Math.random();
-    const pg = Math.min(0.15, 0.06 + 0.012 * S.round);
-    const pr = Math.min(0.45, 0.25 + 0.04 * S.round);
+    const pg = Math.min(0.15, 0.06 + 0.012 * lvl);
+    const pr = Math.min(0.45, 0.25 + 0.04 * lvl);
     if (r < pg) return 'golden';
     if (r < pg + pr) return 'rooster';
     return 'hen';
@@ -195,7 +171,7 @@
 
   function makeChicken(idx, demo = false) {
     const type = demo ? pick(['hen', 'rooster', 'golden']) : chooseType();
-    const sp = TYPES[type].speed * (demo ? 0.8 : speedMul());
+    const sp = TYPES[type].speed * speedMul();
     const ang = rand(-Math.PI * 0.85, -Math.PI * 0.15);
     return {
       idx, type, demo,
@@ -203,11 +179,24 @@
       vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, speed: sp,
       state: 'rise', t: 0, turnT: rand(0.5, 1.5), anim: rand(0, 1),
       face: Math.random() < 0.5 ? -1 : 1, ring: null,
+      life: timed() ? Math.max(4, rand(6, 9) - S.elapsed * 0.03) : null,
     };
   }
 
-  function newGame() {
-    S.round = 1; S.score = 0;
+  function resetWorld() {
+    S.chickens = []; S.thrown = []; S.parts = []; S.pops = []; S.dog = null;
+    S.players = [newPlayer(), newPlayer()];
+    drags.clear(); KB.charging = false;
+    clearBubbles();
+  }
+
+  /* ================= Chế độ cổ điển ================= */
+  function startClassic() {
+    S.mode = 'classic';
+    setupViews('classic');
+    resetWorld();
+    $('modeLabel').textContent = 'MÀN 1';
+    S.round = 1;
     startRound();
   }
 
@@ -215,30 +204,29 @@
     S.results = new Array(10).fill(null);
     S.next = 0;
     S.chickens = []; S.thrown = []; S.dog = null;
-    $('roundLabel').textContent = 'MÀN ' + S.round;
+    $('modeLabel').textContent = 'MÀN ' + S.round;
     updateHud();
-    showBanner('MÀN ' + S.round, 'Cần bắt ' + need() + '/10 con gà');
+    viewMsg('MÀN ' + S.round, 'Cần bắt ' + need() + '/10 con gà');
     Sfx.roundStart();
     S.state = 'intro'; S.timer = 1.8;
   }
 
   function startWave() {
-    const n = pairs() && S.next <= 8 ? 2 : 1;
+    const n = S.round >= 3 && S.next <= 8 ? 2 : 1;
     S.chickens = [];
     for (let i = 0; i < n; i++) S.chickens.push(makeChicken(S.next + i));
     S.next += n;
     S.rings = 3;
-    S.waveTime = Math.max(4, 7.5 - 0.35 * (S.round - 1)) + (n === 2 ? 1.5 : 0);
+    S.waveMax = S.waveTime = Math.max(4.5, 8 - 0.35 * (S.round - 1)) + (n === 2 ? 1.5 : 0);
     S.state = 'play';
     Sfx.cluck();
     updateHud();
   }
 
   function endWave() {
-    const escaped = S.chickens.some((c) => c.escaped);
-    if (escaped) {
+    if (S.chickens.some((c) => c.escaped)) {
       S.state = 'dog';
-      S.dog = { x: clamp(W / 2, 30, W - 30), y: grassTop + 30, t: 0, mood: Math.random() < 0.5 ? 'sneer' : 'sneer2', line: pick(DOG_LINES), said: false };
+      S.dog = { x: W / 2, y: grassTop + 30, t: 0, mood: Math.random() < 0.5 ? 'sneer' : 'sneer2', line: pick(DOG_LINES), said: false };
       S.timer = 2.2;
     } else {
       S.state = 'wavePause';
@@ -258,48 +246,176 @@
       let sub = 'Bắt được ' + caught + '/10 con';
       if (caught === 10) {
         const bonus = 10000 * Math.min(S.round, 5);
-        S.score += bonus;
-        sub = 'HOÀN HẢO! Thưởng ' + bonus.toLocaleString('vi-VN') + ' điểm';
+        S.players[0].score += bonus;
+        sub = 'HOÀN HẢO! Thưởng ' + fmt(bonus) + ' điểm';
         Sfx.perfect();
       }
       updateHud();
-      showBanner('QUA MÀN!', sub);
+      viewMsg('QUA MÀN!', sub);
       Sfx.roundClear();
       S.state = 'roundEnd'; S.timer = 2.4;
     } else {
-      gameOver(caught);
+      const score = S.players[0].score;
+      const newHi = score > S.hiClassic;
+      if (newHi) { S.hiClassic = score; store.set('batga_hi', score); }
+      S.state = 'over';
+      S.dog = { x: W / 2, y: grassTop + 30, t: 0, mood: 'laugh', line: 'Ha ha ha! Về tập thêm đi!', said: false, stay: true };
+      Sfx.gameOver();
+      showResults(2200, 'THUA RỒI!', [
+        'Màn ' + S.round + ': bắt được ' + caught + '/10 con, cần ' + need() + ' con.',
+      ], score, newHi ? '★ KỶ LỤC MỚI! ★' : 'KỶ LỤC: ' + fmt(S.hiClassic));
     }
   }
 
-  function gameOver(caught) {
-    S.state = 'gameover';
-    const newHi = S.score > S.hi;
-    if (newHi) { S.hi = S.score; try { localStorage.setItem('batga_hi', String(S.hi)); } catch (e) { /* bỏ qua */ } }
-    S.dog = { x: W / 2, y: grassTop + 30, t: 0, mood: 'laugh', line: 'Ha ha ha! Về tập thêm đi!', said: false, stay: true };
-    Sfx.gameOver();
-    setTimeout(() => {
-      if (S.state !== 'gameover') return;
-      $('goReason').textContent = 'Màn ' + S.round + ': bắt được ' + caught + '/10 con, cần ' + need() + ' con.';
-      $('goScore').textContent = S.score.toLocaleString('vi-VN');
-      $('goHi').textContent = newHi ? '★ KỶ LỤC MỚI! ★' : 'KỶ LỤC: ' + S.hi.toLocaleString('vi-VN');
-      $('gameover').classList.remove('hidden');
-    }, 2200);
+  function updateClassic(dt) {
+    if (S.state === 'play') {
+      S.waveTime -= dt;
+      const inAir = S.thrown.some((r) => r.state === 'fly');
+      if (S.waveTime <= 0 || (S.rings <= 0 && !inAir)) {
+        let changed = false;
+        for (const c of S.chickens) {
+          if (c.state === 'fly' || c.state === 'rise') { startTaunt(c); S.results[c.idx] = false; changed = true; }
+        }
+        if (changed) updateHud();
+      }
+      if (S.chickens.every((c) => c.state === 'landed' || c.state === 'gone')) endWave();
+    } else if (S.state === 'intro') {
+      S.timer -= dt;
+      if (S.timer <= 0) { hideViewMsg(); startWave(); }
+    } else if (S.state === 'wavePause' || S.state === 'dog') {
+      S.timer -= dt;
+      if (S.timer <= 0) afterWave();
+    } else if (S.state === 'roundEnd') {
+      S.timer -= dt;
+      if (S.timer <= 0) { hideViewMsg(); S.round++; startRound(); }
+    }
   }
 
-  /* ---------------- Ném vòng ---------------- */
-  function throwRing(tx, ty) {
-    if (S.state !== 'play' || S.rings <= 0) return;
-    S.rings--;
-    const sx = W / 2, sy = H + 8;
-    const dist = Math.hypot(tx - sx, ty - sy);
-    S.thrown.push({ sx, sy, tx, ty, x: sx, y: sy, p: 0, dur: 0.16 + dist / 1100, state: 'fly', r: 14, spin: 0, vx: 0, vy: 0, c: null });
-    Sfx.throwRing();
+  /* ================= Theo giờ & 2 người ================= */
+  function startTimed(mode) {
+    S.mode = mode;
+    setupViews(mode);
+    resetWorld();
+    $('modeLabel').textContent = mode === 'time' ? 'THEO GIỜ' : '2 NGƯỜI';
+    S.timeLeft = TIMED_LEN; S.elapsed = 0; S.spawnT = 0; S.lastTick = 0;
+    KB.x = W / 2; KB.y = H * 0.4;
+    S.state = 'countdown'; S.timer = 3.6; S.lastCount = 0;
     updateHud();
   }
 
-  // điểm cổ gà trong toạ độ màn hình
-  function neckOf(c) { return { x: c.x + 4 * c.face, y: c.y - 1 }; }
+  function updateTimed(dt) {
+    if (S.state === 'countdown') {
+      S.timer -= dt;
+      const n = Math.ceil(S.timer - 0.6);
+      if (n > 0 && n !== S.lastCount) { S.lastCount = n; viewMsg(String(n), S.mode === 'versus' ? 'Ai tròng cổ trước là thắng!' : 'Hất tay để ném vòng!'); Sfx.countBeep(); }
+      if (n <= 0 && S.lastCount !== 0) { S.lastCount = 0; viewMsg('BẮT!'); Sfx.go(); }
+      if (S.timer <= 0) { hideViewMsg(); S.state = 'play'; }
+      return;
+    }
+    if (S.state === 'play') {
+      S.timeLeft -= dt; S.elapsed += dt;
+      const sec = Math.ceil(S.timeLeft);
+      if (sec <= 10 && sec !== S.lastTick && sec > 0) { S.lastTick = sec; Sfx.tick(); }
+      const target = Math.min(5, 3 + Math.floor(S.elapsed / 30)) + (S.mode === 'versus' ? 1 : 0);
+      const alive = S.chickens.filter(catchable).length;
+      S.spawnT -= dt;
+      if (alive < target && S.spawnT <= 0) {
+        S.chickens.push(makeChicken(-1));
+        S.spawnT = rand(0.3, 0.9);
+        if (Math.random() < 0.4) Sfx.cluck();
+      }
+      if (S.timeLeft <= 0) { S.timeLeft = 0; endTimed(); }
+      updateHud();
+    } else if (S.state === 'end') {
+      S.timer -= dt;
+      if (S.timer <= 0 && !S.shown) { S.shown = true; S.mode === 'versus' ? showVersusResults() : showTimeResults(); }
+    }
+    S.chickens = S.chickens.filter((c) => c.state !== 'landed' && c.state !== 'gone');
+  }
 
+  function endTimed() {
+    S.state = 'end'; S.timer = 2.4; S.shown = false;
+    drags.clear(); KB.charging = false;
+    for (const c of S.chickens) if (c.state === 'fly' || c.state === 'rise') startTaunt(c);
+    let line, mood = 'sneer';
+    if (S.mode === 'versus') {
+      const [a, b] = S.players;
+      line = a.score === b.score ? 'Hoà à? Hai người đều tay mơ!' : 'Hứ! Thắng thì cũng thường thôi.';
+      Sfx.win();
+    } else {
+      const n = S.players[0].caught;
+      if (n < 8) { mood = 'laugh'; line = 'Ha ha! Có ' + n + ' con thôi á?'; Sfx.gameOver(); }
+      else if (n < 20) { line = 'Cũng tàm tạm...'; Sfx.roundClear(); }
+      else { mood = 'sneer2'; line = 'Hứ... ăn may thôi!'; Sfx.win(); }
+    }
+    S.dog = { x: W / 2, y: grassTop + 30, t: 0, mood, line, said: false, stay: true };
+    viewMsg('HẾT GIỜ!');
+  }
+
+  function showTimeResults() {
+    const p = S.players[0];
+    const newHi = p.score > S.hiTime;
+    if (newHi) { S.hiTime = p.score; store.set('batga_hi_time', p.score); }
+    hideViewMsg();
+    showResults(0, 'HẾT GIỜ!', [
+      'Bắt được ' + p.caught + ' con gà trong ' + TIMED_LEN + ' giây.',
+      'Combo dài nhất: ' + p.best + ' con liên tiếp.',
+    ], p.score, newHi ? '★ KỶ LỤC MỚI! ★' : 'KỶ LỤC: ' + fmt(S.hiTime));
+  }
+
+  function showVersusResults() {
+    for (const v of views) {
+      const me = S.players[v.player], op = S.players[1 - v.player];
+      const res = me.score === op.score ? 'HOÀ!' : me.score > op.score ? 'THẮNG!' : 'THUA!';
+      v.msg.innerHTML = '';
+      const t = document.createElement('div');
+      t.className = 'vres ' + (res === 'THẮNG!' ? 'win' : res === 'THUA!' ? 'lose' : '');
+      t.textContent = res;
+      v.msg.appendChild(t);
+      for (const line of [
+        'Bạn: ' + me.caught + ' con · ' + fmt(me.score) + ' điểm',
+        'Đối thủ: ' + op.caught + ' con · ' + fmt(op.score) + ' điểm',
+      ]) {
+        const d = document.createElement('div');
+        d.className = 'vsub';
+        d.textContent = line;
+        v.msg.appendChild(d);
+      }
+      const row = document.createElement('div');
+      row.className = 'vbtns';
+      const again = document.createElement('button');
+      again.className = 'big'; again.textContent = 'ĐẤU LẠI';
+      again.addEventListener('click', () => { Sfx.unlock(); startTimed('versus'); });
+      const menu = document.createElement('button');
+      menu.className = 'link'; menu.textContent = 'Menu';
+      menu.addEventListener('click', showMenu);
+      row.append(again, menu);
+      v.msg.appendChild(row);
+      v.msg.classList.remove('hidden');
+    }
+  }
+
+  /* ================= Ném vòng ================= */
+  function canThrow() {
+    if (S.state !== 'play' || S.paused) return false;
+    return S.mode !== 'classic' || S.rings > 0;
+  }
+
+  function throwRing(owner, ox, oy, tx, ty) {
+    if (!canThrow()) return false;
+    if (S.mode === 'classic') S.rings--;
+    const dist = Math.hypot(tx - ox, ty - oy);
+    S.thrown.push({
+      owner, sx: ox, sy: oy, tx, ty, x: ox, y: oy, p: 0, dur: 0.16 + dist / 1000,
+      arc: Math.min(28, dist * 0.15), state: 'fly', r: 13, spin: 0, vx: 0, vy: 0, c: null,
+    });
+    Sfx.throwRing();
+    updateHud();
+    return true;
+  }
+
+  // điểm cổ gà
+  function neckOf(c) { return { x: c.x + 4 * c.face, y: c.y - 1 }; }
   function catchable(c) { return !c.demo && (c.state === 'fly' || c.state === 'rise'); }
 
   function updateRings(dt) {
@@ -308,8 +424,8 @@
         r.p = Math.min(1, r.p + dt / r.dur);
         const e = r.p;
         r.x = r.sx + (r.tx - r.sx) * e;
-        r.y = r.sy + (r.ty - r.sy) * e - Math.sin(Math.PI * e) * 22;
-        r.r = 14 - 7 * e;
+        r.y = r.sy + (r.ty - r.sy) * e - Math.sin(Math.PI * e) * r.arc;
+        r.r = 13 - 6 * e;
         r.spin += dt * 18;
         if (r.p > 0.6) {
           for (const c of S.chickens) {
@@ -320,7 +436,9 @@
         }
         if (r.state === 'fly' && r.p >= 1) {
           r.state = 'drop'; r.vx = rand(-20, 20); r.vy = -30;
+          S.players[r.owner].combo = 0;
           Sfx.miss();
+          if (timed()) updateHud();
         }
       } else if (r.state === 'drop') {
         r.vy += 380 * dt; r.x += r.vx * dt; r.y += r.vy * dt; r.spin += dt * 10;
@@ -335,10 +453,29 @@
   function hitChicken(c, r) {
     r.state = 'stuck'; r.c = c;
     c.state = 'caught'; c.t = 0; c.ring = r;
-    S.results[c.idx] = true;
-    const pts = TYPES[c.type].score;
-    S.score += pts;
-    S.pops.push({ x: c.x, y: c.y - 14, t: 0, text: '+' + pts, color: c.type === 'golden' ? '#f8d030' : '#ffffff' });
+    const pl = S.players[r.owner];
+    pl.caught++;
+    let mult = 1;
+    if (timed()) {
+      pl.combo++;
+      pl.best = Math.max(pl.best, pl.combo);
+      mult = comboMult(pl.combo);
+    } else {
+      S.results[c.idx] = true;
+    }
+    const pts = TYPES[c.type].score * mult;
+    pl.score += pts;
+    const col = S.mode === 'versus' ? (r.owner ? '#68a8fc' : '#fc7460') : (c.type === 'golden' ? '#f8d030' : '#ffffff');
+    S.pops.push({ x: c.x, y: c.y - 14, t: 0, text: '+' + pts, color: col });
+    if (mult > 1) {
+      S.pops.push({ x: c.x, y: c.y - 7, t: 0, text: 'x' + mult, color: '#f8d030' });
+      Sfx.combo(mult);
+    }
+    if (S.mode === 'time' && c.type === 'golden') {
+      S.timeLeft += 5;
+      say(c, '+5 giây!', 0.9, -14);
+      Sfx.bonus();
+    }
     feathers(c, 10);
     S.flash = 0.08;
     Sfx.catch();
@@ -352,7 +489,12 @@
     }
   }
 
-  /* ---------------- Cập nhật gà ---------------- */
+  /* ================= Gà ================= */
+  function startTaunt(c) {
+    c.state = 'taunt'; c.t = 0; c.escaped = true;
+    c.tauntDur = S.mode === 'classic' ? 1.2 : 0.8;
+  }
+
   function updateChicken(c, dt) {
     c.t += dt;
     c.anim += dt * (c.state === 'caught' ? 16 : 8);
@@ -375,7 +517,11 @@
           c.turnT = rand(0.5, 1.6) / Math.sqrt(speedMul());
         }
         if (Math.abs(c.vx) > 3) c.face = c.vx > 0 ? 1 : -1;
-        if (((c.anim * 1.5) | 0) % 6 === 0 && Math.random() < dt * 3) Sfx.flap();
+        if (c.life != null && S.state === 'play') {
+          c.life -= dt;
+          if (c.life <= 0) startTaunt(c);
+        }
+        if (!c.demo && Math.random() < dt * 0.6) Sfx.flap();
         break;
       }
       case 'caught':
@@ -387,8 +533,13 @@
         if (c.y > grassTop + 8) { c.state = 'landed'; Sfx.thud(); }
         break;
       case 'taunt':
-        if (!c.said) { c.said = true; say(c, pick(TAUNTS), 1.1, -14); Sfx.taunt(); }
-        if (c.t > 1.2) { c.state = 'flee'; c.vy = -170; c.vx = rand(-30, 30); }
+        if (!c.said) {
+          c.said = true;
+          say(c, pick(TAUNTS), c.tauntDur, -14);
+          const now = performance.now();
+          if (now - S.lastTaunt > 900) { S.lastTaunt = now; Sfx.taunt(); }
+        }
+        if (c.t > c.tauntDur) { c.state = 'flee'; c.vy = -170; c.vx = rand(-30, 30); }
         break;
       case 'flee':
         c.x += c.vx * dt; c.y += c.vy * dt;
@@ -398,14 +549,17 @@
     }
   }
 
-  /* ---------------- Bong bóng thoại (HTML, chữ Việt rõ nét) ---------------- */
+  /* ================= Bong bóng thoại & thông báo (HTML) ================= */
   const bubbles = [];
-  function say(obj, text, dur, dy) {
-    const el = document.createElement('div');
-    el.className = 'bubble';
-    el.textContent = text;
-    $('bubbles').appendChild(el);
-    bubbles.push({ el, obj, until: performance.now() + dur * 1000, dy });
+  function say(obj, text, dur, dy, onlyView) {
+    for (const v of views) {
+      if (onlyView && v !== onlyView) continue;
+      const el = document.createElement('div');
+      el.className = 'bubble';
+      el.textContent = text;
+      v.bub.appendChild(el);
+      bubbles.push({ el, obj, v, until: performance.now() + dur * 1000, dy });
+    }
   }
   function clearBubbles() { while (bubbles.length) bubbles.pop().el.remove(); }
   function updateBubbles() {
@@ -414,70 +568,168 @@
     for (let i = bubbles.length - 1; i >= 0; i--) {
       const b = bubbles[i];
       if (now > b.until && !b.obj.stay) { b.el.remove(); bubbles.splice(i, 1); continue; }
-      let x = b.obj.x * k, y = (b.obj.y + b.dy) * k;
       const half = b.el.offsetWidth / 2 + 4;
-      x = clamp(x, half, window.innerWidth - half);
+      const x = clamp(b.obj.x * k, half, b.v.pw - half);
+      const y = Math.max((b.obj.y + b.dy) * k, b.el.offsetHeight + 34);
       b.el.style.left = x + 'px';
-      b.el.style.top = Math.max(y, b.el.offsetHeight + 40) + 'px';
+      b.el.style.top = y + 'px';
     }
   }
 
-  /* ---------------- Vòng lặp chính ---------------- */
+  function viewMsg(text, sub) {
+    for (const v of views) {
+      v.msg.innerHTML = '<div class="vbig"></div><div class="vsub"></div>';
+      v.msg.firstChild.textContent = text;
+      v.msg.lastChild.textContent = sub || '';
+      v.msg.classList.remove('hidden');
+    }
+  }
+  function hideViewMsg() { for (const v of views) v.msg.classList.add('hidden'); }
+
+  function hint(v) {
+    const now = performance.now();
+    if (now - v.hintT < 1800) return;
+    v.hintT = now;
+    const obj = { x: W / 2, y: groundY - 8 };
+    say(obj, 'Giữ vòng rồi hất tay lên để ném!', 1.4, 0, v);
+    Sfx.whiff();
+  }
+
+  /* ================= Điều khiển: hất tay (chuột / cảm ứng) ================= */
+  function viewAt(sx, sy) {
+    return views.find((v) => sx >= v.x && sx < v.x + v.w && sy >= v.y && sy < v.y + v.h);
+  }
+  function toWorld(v, sx, sy) {
+    const m = v.m, dx = sx - m[4], dy = sy - m[5];
+    const k = DPR / SCALE;
+    return { x: (m[0] * dx + m[1] * dy) * k, y: (m[2] * dx + m[3] * dy) * k };
+  }
+  // vị trí cầm vòng: theo ngón tay nhưng luôn ở dải cỏ phía dưới
+  function holdPos(p) { return { x: clamp(p.x, 6, W - 6), y: clamp(p.y, grassTop + 4, groundY - 3) }; }
+
+  function velocity(samples) {
+    const last = samples[samples.length - 1];
+    let old = null;
+    for (let i = samples.length - 2; i >= 0; i--) {
+      old = samples[i];
+      if (last.t - old.t > 80) break;
+    }
+    if (!old) return null;
+    const dt = Math.max(12, last.t - old.t) / 1000;
+    return { vx: (last.x - old.x) / dt, vy: (last.y - old.y) / dt };
+  }
+
+  // tính đường bay từ cú hất; null nếu chưa đủ mạnh hoặc không hất lên
+  function flickOf(samples) {
+    const v = velocity(samples);
+    if (!v) return null;
+    const sp = Math.hypot(v.vx, v.vy);
+    if (sp < H * 0.3 || v.vy > -0.35 * sp) return null;
+    const o = holdPos(samples[samples.length - 1]);
+    const dist = clamp((sp / H) * FLICK * H, 30, Math.hypot(W, H) * 1.2);
+    return { ox: o.x, oy: o.y, tx: o.x + (v.vx / sp) * dist, ty: o.y + (v.vy / sp) * dist };
+  }
+
+  function addSample(d, e) {
+    const evs = (e.getCoalescedEvents && e.getCoalescedEvents()) || [];
+    for (const ev of (evs.length ? evs : [e])) {
+      const p = toWorld(d.v, ev.clientX, ev.clientY);
+      d.samples.push({ x: p.x, y: p.y, t: ev.timeStamp || performance.now() });
+    }
+    while (d.samples.length > 40) d.samples.shift();
+  }
+
+  screen.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    Sfx.unlock();
+    const v = viewAt(e.clientX, e.clientY);
+    if (!v || !canThrow()) return;
+    // 2 người cạnh nhau: chuột chỉ dành cho người bên phải
+    if (S.mode === 'versus' && layout === 'side' && e.pointerType === 'mouse' && v.player !== 1) return;
+    const d = { v, samples: [] };
+    addSample(d, e);
+    drags.set(e.pointerId, d);
+    try { screen.setPointerCapture(e.pointerId); } catch (err) { /* bỏ qua */ }
+  });
+  window.addEventListener('pointermove', (e) => {
+    const d = drags.get(e.pointerId);
+    if (d) addSample(d, e);
+  });
+  window.addEventListener('pointerup', (e) => {
+    const d = drags.get(e.pointerId);
+    if (!d) return;
+    drags.delete(e.pointerId);
+    // nhấc tay ngay khi đang hất: giữ vận tốc lúc hất; đã dừng tay lâu: tính cả lúc dừng
+    const lastS = d.samples[d.samples.length - 1];
+    if ((e.timeStamp || performance.now()) - lastS.t > 110) addSample(d, e);
+    if (!canThrow()) return;
+    const f = flickOf(d.samples);
+    if (!f) { hint(d.v); return; }
+    throwRing(d.v.player, f.ox, f.oy, f.tx, f.ty);
+  });
+  window.addEventListener('pointercancel', (e) => drags.delete(e.pointerId));
+
+  /* ================= Điều khiển: bàn phím (người chơi bên trái) ================= */
+  const kbActive = () => S.mode === 'versus' && layout === 'side';
+  const KEYMAP = { KeyA: [-1, 0], KeyD: [1, 0], KeyW: [0, -1], KeyS: [0, 1] };
+  const kbPower = () => 0.5 - 0.5 * Math.cos((KB.t * Math.PI * 2) / 1.2);
+
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Escape' || e.code === 'KeyP') { togglePause(); return; }
+    if (!kbActive()) return;
+    if (KEYMAP[e.code] || e.code === 'Space') e.preventDefault();
+    keys.add(e.code);
+    if (e.code === 'Space' && !e.repeat && canThrow()) { Sfx.unlock(); KB.charging = true; KB.t = 0; }
+  });
+  window.addEventListener('keyup', (e) => {
+    keys.delete(e.code);
+    if (e.code === 'Space' && KB.charging) {
+      KB.charging = false;
+      if (!kbActive()) return;
+      const o = { x: W / 2, y: groundY - 4 };
+      const f = 0.6 + 0.8 * kbPower();     // 0.5 lực = ném đúng tâm
+      throwRing(0, o.x, o.y, o.x + (KB.x - o.x) * f, o.y + (KB.y - o.y) * f);
+    }
+  });
+  window.addEventListener('blur', () => { keys.clear(); KB.charging = false; });
+
+  function updateKeyboard(dt) {
+    if (!kbActive()) return;
+    let dx = 0, dy = 0;
+    for (const k of keys) if (KEYMAP[k]) { dx += KEYMAP[k][0]; dy += KEYMAP[k][1]; }
+    const sp = H * 0.9;
+    KB.x = clamp(KB.x + dx * sp * dt, 8, W - 8);
+    KB.y = clamp(KB.y + dy * sp * dt, 8, grassTop - 4);
+    if (KB.charging) KB.t += dt;
+  }
+
+  /* ================= Vòng lặp chính ================= */
   function update(dt) {
     S.flash = Math.max(0, S.flash - dt);
-
-    if (S.state === 'title') {
-      // gà bay tự do làm nền màn hình chờ
-      while (S.chickens.length < 3) { const c = makeChicken(-1, true); c.y = rand(30, grassTop - 30); c.state = 'fly'; S.chickens.push(c); }
+    if (S.mode === 'menu') {
+      while (S.chickens.length < 3) {
+        const c = makeChicken(-1, true);
+        c.y = rand(30, grassTop - 30); c.state = 'fly';
+        S.chickens.push(c);
+      }
       S.chickens.forEach((c) => updateChicken(c, dt));
       return;
     }
-
     for (const c of S.chickens) updateChicken(c, dt);
     updateRings(dt);
+    updateKeyboard(dt);
+    if (S.mode === 'classic') updateClassic(dt); else updateTimed(dt);
 
-    if (S.state === 'play') {
-      S.waveTime -= dt;
-      const ringsInAir = S.thrown.some((r) => r.state === 'fly');
-      const outOfRings = S.rings <= 0 && !ringsInAir;
-      if (S.waveTime <= 0 || outOfRings) {
-        for (const c of S.chickens) {
-          if (c.state === 'fly' || c.state === 'rise') {
-            c.state = 'taunt'; c.t = 0; c.escaped = true;
-            S.results[c.idx] = false;
-          }
-        }
-        updateHud();
+    const d = S.dog;
+    if (d) {
+      d.t += dt;
+      d.y += (grassTop - 20 - d.y) * Math.min(1, dt * 8);
+      if (!d.said && d.t > 0.35) {
+        d.said = true;
+        say(d, d.line, 1.6, -18);
+        if (d.mood === 'laugh') Sfx.dogLaugh(); else Sfx.hmph();
       }
-      const done = S.chickens.every((c) => c.state === 'landed' || c.state === 'gone');
-      if (done) endWave();
-    } else if (S.state === 'intro') {
-      S.timer -= dt;
-      if (S.timer <= 0) { hideBanner(); startWave(); }
-    } else if (S.state === 'wavePause') {
-      S.timer -= dt;
-      if (S.timer <= 0) afterWave();
-    } else if (S.state === 'dog' || S.state === 'gameover') {
-      const d = S.dog;
-      if (d) {
-        d.t += dt;
-        const target = grassTop - 20;
-        d.y += (target - d.y) * Math.min(1, dt * 8);
-        if (!d.said && d.t > 0.35) {
-          d.said = true;
-          say(d, d.line, 1.6, -18);
-          if (d.mood === 'laugh') Sfx.dogLaugh(); else Sfx.hmph();
-        }
-      }
-      if (S.state === 'dog') {
-        S.timer -= dt;
-        if (S.timer <= 0) afterWave();
-      }
-    } else if (S.state === 'roundEnd') {
-      S.timer -= dt;
-      if (S.timer <= 0) { hideBanner(); S.round++; startRound(); }
     }
-
     for (const p of S.parts) { p.t += dt; p.vy += 60 * dt; p.vx *= 0.97; p.x += p.vx * dt + Math.sin(p.t * 8) * 0.3; p.y += p.vy * dt; }
     S.parts = S.parts.filter((p) => p.t < p.life);
     for (const p of S.pops) { p.t += dt; p.y -= 18 * dt; }
@@ -486,15 +738,14 @@
 
   function drawChicken(c) {
     if (c.state === 'landed' || c.state === 'gone') return;
-    let img, w = 22, h = 22;
     if (c.state === 'taunt') {
-      img = Sprites.chicken(c.type, ((c.t * 6) | 0) % 2 ? 'taunt2' : 'taunt');
-      h = 20;
-      const bob = ((c.t * 6) | 0) % 2;
-      ctx.drawImage(img, Math.round(c.x - w / 2), Math.round(c.y - h / 2 - bob));
+      const f = ((c.t * 6) | 0) % 2;
+      ctx.drawImage(Sprites.chicken(c.type, f ? 'taunt2' : 'taunt'), Math.round(c.x - 11), Math.round(c.y - 10 - f));
       return;
     }
-    if (c.state === 'caught' || c.state === 'fall') img = Sprites.chicken(c.type, c.state === 'caught' ? (((c.anim | 0) % 2) ? 'panic' : 2) : 'panic');
+    let img;
+    if (c.state === 'caught') img = Sprites.chicken(c.type, ((c.anim | 0) % 2) ? 'panic' : 2);
+    else if (c.state === 'fall') img = Sprites.chicken(c.type, 'panic');
     else img = Sprites.chicken(c.type, [0, 1, 2, 1][(c.anim | 0) % 4]);
     ctx.save();
     ctx.translate(Math.round(c.x), Math.round(c.y));
@@ -503,179 +754,316 @@
     ctx.restore();
   }
 
-  function drawRing(r, front) {
+  // vẽ vòng pixel; front: chỉ nửa trước (true) / nửa sau (false) / cả vòng (undefined)
+  function drawRing(g, r, front) {
     let rx = r.r, ry = r.r * 0.42;
     if (r.state === 'stuck') { rx = 6; ry = 2.4; }
     if (r.state === 'drop') rx = Math.max(2, Math.abs(Math.cos(r.spin)) * 9);
+    const cols = RING_COL[r.owner || 0];
     const steps = Math.ceil(rx * 8);
-    for (let i = 0; i < steps; i++) {
-      const a = (i / steps) * Math.PI * 2 + (r.state === 'fly' ? r.spin : 0);
-      const isFront = Math.sin(a) > 0;
-      if (front !== undefined && isFront !== front) continue;
-      const x = Math.round(r.x + Math.cos(a) * rx), y = Math.round(r.y + Math.sin(a) * ry);
-      const seg = Math.floor((i / steps) * 8) % 2;
-      ctx.fillStyle = '#000';
-      ctx.fillRect(x - 1, y - 1, 3, 3);
-    }
-    for (let i = 0; i < steps; i++) {
-      const a = (i / steps) * Math.PI * 2 + (r.state === 'fly' ? r.spin : 0);
-      const isFront = Math.sin(a) > 0;
-      if (front !== undefined && isFront !== front) continue;
-      const x = Math.round(r.x + Math.cos(a) * rx), y = Math.round(r.y + Math.sin(a) * ry);
-      const seg = Math.floor((i / steps) * 8) % 2;
-      ctx.fillStyle = seg ? '#e02010' : '#f8c800';
-      ctx.fillRect(x, y, 1, 1);
+    const spin = r.state === 'fly' ? r.spin : 0;
+    for (let pass = 0; pass < 2; pass++) {
+      for (let i = 0; i < steps; i++) {
+        const a = (i / steps) * Math.PI * 2 + spin;
+        if (front !== undefined && (Math.sin(a) > 0) !== front) continue;
+        const x = Math.round(r.x + Math.cos(a) * rx), y = Math.round(r.y + Math.sin(a) * ry);
+        if (pass === 0) { g.fillStyle = '#000'; g.fillRect(x - 1, y - 1, 3, 3); }
+        else { g.fillStyle = cols[Math.floor((i / steps) * 8) % 2]; g.fillRect(x, y, 1, 1); }
+      }
     }
   }
 
-  function draw() {
+  function drawWorld() {
     ctx.drawImage(bg, 0, 0);
-
-    // vòng bị kẹt: nửa sau vẽ trước con gà
-    for (const r of S.thrown) if (r.state === 'stuck') drawRing(r, false);
+    for (const r of S.thrown) if (r.state === 'stuck') drawRing(ctx, r, false);
     for (const c of S.chickens) drawChicken(c);
-    for (const r of S.thrown) if (r.state === 'stuck') drawRing(r, true);
-
+    for (const r of S.thrown) if (r.state === 'stuck') drawRing(ctx, r, true);
     if (S.dog) {
-      const img = Sprites.dog(S.dog.mood === 'laugh' ? (((S.dog.t * 5) | 0) % 2 ? 'laugh' : 'sneer') : S.dog.mood);
+      const mood = S.dog.mood === 'laugh' ? (((S.dog.t * 5) | 0) % 2 ? 'laugh' : 'sneer') : S.dog.mood;
       const shake = S.dog.mood === 'laugh' ? (((S.dog.t * 10) | 0) % 2) : 0;
-      ctx.drawImage(img, Math.round(S.dog.x - 18), Math.round(S.dog.y - 17 - shake));
+      ctx.drawImage(Sprites.dog(mood), Math.round(S.dog.x - 18), Math.round(S.dog.y - 17 - shake));
     }
-
     ctx.drawImage(fg, 0, 0);
-
     for (const p of S.parts) { ctx.fillStyle = p.col; ctx.fillRect(Math.round(p.x), Math.round(p.y), 2, 1); }
-    for (const r of S.thrown) if (r.state !== 'stuck') drawRing(r);
+    for (const r of S.thrown) if (r.state !== 'stuck') drawRing(ctx, r);
     for (const p of S.pops) {
       if (p.t > 0.8 && ((p.t * 20) | 0) % 2) continue;
       Sprites.text(ctx, p.text, Math.round(p.x - Sprites.textWidth(p.text) / 2), Math.round(p.y), p.color);
     }
+    if (S.flash > 0) { ctx.fillStyle = 'rgba(255,255,255,0.3)'; ctx.fillRect(0, 0, W, H); }
+  }
 
-    if (S.flash > 0) { ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(0, 0, W, H); }
-
-    // thời gian còn lại: thanh nhỏ phía trên cỏ
-    if (S.state === 'play') {
-      const maxT = Math.max(4, 7.5 - 0.35 * (S.round - 1)) + (S.chickens.length === 2 ? 1.5 : 0);
-      const frac = clamp(S.waveTime / maxT, 0, 1);
-      const bw = 40, bx = Math.round(W / 2 - bw / 2), by = groundY + 3;
-      Sprites.px(ctx, bx - 1, by - 1, '#000', bw + 2, 4);
-      Sprites.px(ctx, bx, by, frac > 0.3 ? '#f8d030' : '#e02010', Math.round(bw * frac), 2);
+  function dotted(g, x0, y0, x1, y1, arc, col) {
+    const n = Math.max(4, Math.floor(Math.hypot(x1 - x0, y1 - y0) / 6));
+    for (let i = 1; i < n; i++) {
+      const e = i / n;
+      const x = Math.round(x0 + (x1 - x0) * e), y = Math.round(y0 + (y1 - y0) * e - Math.sin(Math.PI * e) * arc);
+      g.fillStyle = '#000'; g.fillRect(x, y + 1, 1, 1);
+      g.fillStyle = col; g.fillRect(x, y, 1, 1);
     }
+  }
+  function reticle(g, x, y, col) {
+    const px = Sprites.px;
+    x = Math.round(x); y = Math.round(y);
+    for (const [dx, dy, w, h] of [[-5, 0, 3, 1], [3, 0, 3, 1], [0, -5, 1, 3], [0, 3, 1, 3]]) {
+      px(g, x + dx, y + dy + 1, '#000', w, h);
+      px(g, x + dx, y + dy, col, w, h);
+    }
+  }
 
-    // phóng lên màn hình thật, giữ pixel sắc nét
-    sctx.imageSmoothingEnabled = false;
-    sctx.drawImage(low, 0, 0, W * SCALE, H * SCALE);
+  // phần riêng của mỗi người: vòng đang cầm, đường ngắm, tâm ngắm bàn phím
+  function drawViewOverlay(v) {
+    const g = vctx;
+    const own = v.player;
+    for (const d of drags.values()) {
+      if (d.v !== v || !canThrow()) continue;
+      const last = d.samples[d.samples.length - 1];
+      const h = holdPos(last);
+      const f = flickOf(d.samples);
+      if (f) dotted(g, f.ox, f.oy, f.tx, f.ty, Math.min(28, Math.hypot(f.tx - f.ox, f.ty - f.oy) * 0.15), '#ffffff');
+      drawRing(g, { x: h.x, y: h.y, r: 12, state: 'held', owner: own });
+      if (f) reticle(g, f.tx, f.ty, '#ffffff');
+    }
+    if (kbActive() && own === 0 && (S.state === 'play' || S.state === 'countdown')) {
+      const o = { x: W / 2, y: groundY - 4 };
+      reticle(g, KB.x, KB.y, '#fc7460');
+      drawRing(g, { x: o.x, y: o.y, r: 11, state: 'held', owner: 0 });
+      if (KB.charging) {
+        const p = kbPower();
+        const bx = Math.round(o.x + 16), by = Math.round(o.y - 34), bh = 30;
+        Sprites.px(g, bx - 1, by - 1, '#000', 6, bh + 2);
+        Sprites.px(g, bx, by + Math.round(bh * 0.42), '#3c8c3c', 4, Math.round(bh * 0.16));
+        const fill = Math.round(bh * p);
+        Sprites.px(g, bx, by + bh - fill, Math.abs(p - 0.5) < 0.08 ? '#58f858' : '#f8d030', 4, fill);
+        // vạch "đúng lực" luôn hiện trên thanh
+        Sprites.px(g, bx - 2, by + Math.round(bh * 0.42), '#ffffff', 8, 1);
+        Sprites.px(g, bx - 2, by + Math.round(bh * 0.58), '#ffffff', 8, 1);
+        const f = 0.6 + 0.8 * p;
+        dotted(g, o.x, o.y, o.x + (KB.x - o.x) * f, o.y + (KB.y - o.y) * f, 10, '#fc7460');
+      }
+    }
+    if (S.mode === 'classic' && S.state === 'play') {
+      const frac = clamp(S.waveTime / S.waveMax, 0, 1);
+      const bw = 40, bx = Math.round(W / 2 - bw / 2), by = groundY + 3;
+      Sprites.px(g, bx - 1, by - 1, '#000', bw + 2, 4);
+      Sprites.px(g, bx, by, frac > 0.3 ? '#f8d030' : '#e02010', Math.round(bw * frac), 2);
+    }
+  }
+
+  function render() {
+    drawWorld();
+    sctx.setTransform(1, 0, 0, 1, 0, 0);
+    if (views.length > 1) { sctx.fillStyle = '#000'; sctx.fillRect(0, 0, screen.width, screen.height); }
+    for (const v of views) {
+      vctx.drawImage(low, 0, 0);
+      drawViewOverlay(v);
+      sctx.save();
+      sctx.beginPath();
+      sctx.rect(v.x * DPR, v.y * DPR, v.w * DPR, v.h * DPR);
+      sctx.clip();
+      const m = v.m;
+      sctx.setTransform(m[0] * SCALE, m[1] * SCALE, m[2] * SCALE, m[3] * SCALE, m[4] * DPR, m[5] * DPR);
+      sctx.imageSmoothingEnabled = false;
+      sctx.drawImage(vlow, 0, 0);
+      sctx.restore();
+    }
+    if (views.length > 1) {
+      // vạch chia đôi màn hình
+      const b = views[1];
+      sctx.fillStyle = '#000';
+      const t = Math.round(3 * DPR);
+      if (b.y > 0) sctx.fillRect(0, b.y * DPR - t, screen.width, t * 2);
+      else sctx.fillRect(b.x * DPR - t, 0, t * 2, screen.height);
+    }
   }
 
   let last = performance.now();
   function frame(now) {
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
-    if (!S.paused) { update(dt); draw(); updateBubbles(); }
+    if (!S.paused) { update(dt); render(); updateBubbles(); }
     requestAnimationFrame(frame);
   }
 
-  /* ---------------- HUD ---------------- */
+  /* ================= HUD ================= */
+  function buildHud(v, mode) {
+    const html = {
+      menu: '',
+      classic:
+        '<div class="box"><div class="lbl">VÒNG</div><div class="ringIcons"></div></div>' +
+        '<div class="box grow"><div class="marks"></div><div class="lbl needLabel"></div></div>' +
+        '<div class="box"><div class="num score">000000</div><div class="lbl">ĐIỂM</div></div>',
+      time:
+        '<div class="box"><div class="num time">1:30</div><div class="lbl">THỜI GIAN</div></div>' +
+        '<div class="box grow"><div class="num caught">0</div><div class="lbl combo">CON GÀ</div></div>' +
+        '<div class="box"><div class="num score">000000</div><div class="lbl">ĐIỂM</div></div>',
+      versus:
+        '<div class="box"><div class="num time">1:30</div><div class="lbl">GIỜ</div></div>' +
+        '<div class="box grow me"><div class="num score">0</div><div class="lbl combo">BẠN</div></div>' +
+        '<div class="box opp"><div class="num oscore">0</div><div class="lbl">ĐỐI THỦ</div></div>',
+    }[mode];
+    v.hud.innerHTML = html;
+    v.hud.classList.toggle('hidden', mode === 'menu');
+    v.el.classList.toggle('p1', mode === 'versus' && v.player === 0);
+    v.el.classList.toggle('p2', mode === 'versus' && v.player === 1);
+    if (mode === 'versus') {
+      v.tag.textContent = layout === 'side'
+        ? (v.player === 0 ? 'NGƯỜI 1 · BÀN PHÍM' : 'NGƯỜI 2 · CHUỘT')
+        : (v.player === 0 ? 'NGƯỜI 1' : 'NGƯỜI 2');
+    } else v.tag.textContent = '';
+  }
+
   function updateHud() {
-    const ri = $('ringIcons');
-    ri.innerHTML = '';
-    for (let i = 0; i < 3; i++) {
-      const d = document.createElement('div');
-      d.className = 'ring-ico' + (i >= S.rings ? ' used' : '');
-      ri.appendChild(d);
+    for (const v of views) {
+      const q = (c) => v.hud.querySelector('.' + c);
+      const pl = S.players[v.player];
+      if (S.mode === 'classic') {
+        const ri = q('ringIcons');
+        ri.innerHTML = '';
+        for (let i = 0; i < 3; i++) {
+          const d = document.createElement('div');
+          d.className = 'ring-ico' + (i >= S.rings ? ' used' : '');
+          ri.appendChild(d);
+        }
+        const m = q('marks');
+        m.innerHTML = '';
+        const cur = S.chickens.map((c) => c.idx);
+        for (let i = 0; i < 10; i++) {
+          const d = document.createElement('div');
+          const r = S.results[i];
+          d.className = 'mark' + (r === true ? ' caught' : r === false ? ' miss' : '') +
+            (r == null && cur.includes(i) && S.state === 'play' ? ' cur' : '') + (i === need() - 1 ? ' need' : '');
+          m.appendChild(d);
+        }
+        q('needLabel').textContent = 'CẦN BẮT ' + need() + ' CON';
+        q('score').textContent = String(pl.score).padStart(6, '0');
+      } else if (S.mode === 'time') {
+        const t = q('time');
+        t.textContent = fmtTime(S.timeLeft);
+        t.classList.toggle('warn', S.timeLeft <= 10);
+        q('caught').textContent = pl.caught;
+        q('combo').textContent = pl.combo >= 3 ? 'COMBO ' + pl.combo + ' · x' + comboMult(pl.combo) : 'CON GÀ';
+        q('score').textContent = String(pl.score).padStart(6, '0');
+      } else if (S.mode === 'versus') {
+        const op = S.players[1 - v.player];
+        const t = q('time');
+        t.textContent = fmtTime(S.timeLeft);
+        t.classList.toggle('warn', S.timeLeft <= 10);
+        q('score').textContent = fmt(pl.score);
+        q('oscore').textContent = fmt(op.score);
+        q('combo').textContent = 'BẠN · ' + pl.caught + ' CON' + (pl.combo >= 3 ? ' · x' + comboMult(pl.combo) : '');
+      }
     }
-    const m = $('marks');
-    m.innerHTML = '';
-    const cur = S.chickens.filter((c) => !c.demo && c.idx >= 0).map((c) => c.idx);
-    for (let i = 0; i < 10; i++) {
-      const d = document.createElement('div');
-      const r = S.results[i];
-      d.className = 'mark' + (r === true ? ' caught' : r === false ? ' miss' : '') +
-        (r == null && cur.includes(i) && S.state === 'play' ? ' cur' : '') + (i === need() - 1 ? ' need' : '');
-      m.appendChild(d);
-    }
-    $('needLabel').textContent = 'CẦN BẮT ' + need() + ' CON';
-    $('score').textContent = String(S.score).padStart(6, '0');
   }
 
-  function showBanner(t, sub) {
-    $('bannerText').textContent = t;
-    $('bannerSub').textContent = sub || '';
-    $('banner').classList.remove('hidden');
-  }
-  function hideBanner() { $('banner').classList.add('hidden'); }
+  /* ================= Menu, kết quả, tạm dừng ================= */
+  const overlays = ['title', 'vsSetup', 'gameover', 'paused'];
+  function showOnly(id) { for (const o of overlays) $(o).classList.toggle('hidden', o !== id); }
 
-  /* ---------------- Điều khiển (chạm / chuột) ---------------- */
-  function toLow(e) {
-    const k = SCALE / DPR;
-    return { x: e.clientX / k, y: e.clientY / k };
+  function showMenu() {
+    Sfx.unlock();
+    S.mode = 'menu'; S.state = 'menu'; S.paused = false;
+    setupViews('menu');
+    resetWorld();
+    $('hiClassic').textContent = fmt(S.hiClassic);
+    $('hiTime').textContent = fmt(S.hiTime);
+    showOnly('title');
   }
-  screen.addEventListener('pointerdown', (e) => {
-    e.preventDefault();
-    Sfx.unlock();
-    const p = toLow(e);
-    throwRing(p.x, p.y);
-  });
-  // chặn cuộn, phóng to, chạm đúp trên iOS
-  document.addEventListener('touchmove', (e) => { if (!e.target.closest('.overlay')) e.preventDefault(); }, { passive: false });
-  document.addEventListener('gesturestart', (e) => e.preventDefault());
-  document.addEventListener('dblclick', (e) => e.preventDefault());
-  let lastTouch = 0;
-  document.addEventListener('touchend', (e) => {
-    const now = Date.now();
-    if (now - lastTouch < 350 && !e.target.closest('button')) e.preventDefault();
-    lastTouch = now;
-  }, { passive: false });
-  document.addEventListener('contextmenu', (e) => e.preventDefault());
 
-  $('startBtn').addEventListener('click', () => {
+  let resultsTimer = null;
+  function showResults(delay, title, lines, score, hiText) {
+    clearTimeout(resultsTimer);
+    const mode = S.mode;
+    resultsTimer = setTimeout(() => {
+      if (S.mode !== mode) return;
+      $('goTitle').textContent = title;
+      const box = $('goLines');
+      box.innerHTML = '';
+      for (const l of lines) { const p = document.createElement('p'); p.textContent = l; box.appendChild(p); }
+      $('goScore').textContent = fmt(score);
+      $('goHi').textContent = hiText;
+      showOnly('gameover');
+    }, delay);
+  }
+
+  function startMode(mode) {
     Sfx.unlock();
-    $('title').classList.add('hidden');
-    S.chickens = [];
-    newGame();
-  });
-  $('againBtn').addEventListener('click', () => {
-    Sfx.unlock();
-    $('gameover').classList.add('hidden');
-    clearBubbles();
-    newGame();
-  });
+    if (document.activeElement) document.activeElement.blur();
+    showOnly(null);
+    clearTimeout(resultsTimer);
+    if (mode === 'classic') startClassic();
+    else startTimed(mode);
+  }
+
+  document.querySelectorAll('button.mode').forEach((b) => b.addEventListener('click', () => {
+    const m = b.dataset.mode;
+    if (m === 'versus') { Sfx.unlock(); renderLayoutChoice(); showOnly('vsSetup'); }
+    else startMode(m);
+  }));
+
+  // chọn bố cục 2 người: tự đoán theo thiết bị
+  const isTouch = (navigator.maxTouchPoints || 0) > 0 && window.matchMedia('(pointer: coarse)').matches;
+  let vsLayout = isTouch ? 'opposite' : 'side';
+  const CTRL_TEXT = {
+    opposite: 'Đặt máy nằm giữa hai người. Mỗi người chạm, giữ và hất vòng trên nửa màn hình của mình.',
+    side: 'Bên trái – Người 1 (bàn phím): W A S D di chuyển tâm ngắm, giữ Space để lấy lực, thả ra đúng lúc vạch xanh để ném trúng tâm.\nBên phải – Người 2 (chuột): nhấn giữ, hất chuột về phía con gà rồi thả.',
+  };
+  function renderLayoutChoice() {
+    document.querySelectorAll('#vsSetup .seg button').forEach((b) => b.classList.toggle('on', b.dataset.layout === vsLayout));
+    $('ctrlText').textContent = CTRL_TEXT[vsLayout];
+  }
+  document.querySelectorAll('#vsSetup .seg button').forEach((b) => b.addEventListener('click', () => { vsLayout = b.dataset.layout; renderLayoutChoice(); }));
+  $('vsStart').addEventListener('click', () => { layout = vsLayout; startMode('versus'); });
+  $('vsBack').addEventListener('click', () => showOnly('title'));
+
+  $('againBtn').addEventListener('click', () => startMode(S.mode === 'menu' ? 'classic' : S.mode));
+  $('menuBtn').addEventListener('click', showMenu);
+
   const muteBtn = $('muteBtn');
   function renderMute() { muteBtn.textContent = Sfx.isMuted() ? '♪ TẮT' : '♪ BẬT'; }
   muteBtn.addEventListener('click', () => { Sfx.unlock(); Sfx.setMuted(!Sfx.isMuted()); renderMute(); });
   renderMute();
 
-  // tạm dừng khi chuyển ứng dụng / khoá máy
   function pause() {
-    if (S.state === 'title' || S.state === 'gameover' || S.paused) return;
+    if (S.mode === 'menu' || S.paused || S.state === 'over' || S.state === 'end') return;
     S.paused = true; Sfx.suspend();
-    $('paused').classList.remove('hidden');
+    drags.clear(); KB.charging = false; keys.clear();
+    showOnly('paused');
   }
-  $('resumeBtn').addEventListener('click', () => {
+  function resume() {
     Sfx.unlock(); Sfx.resume();
-    $('paused').classList.add('hidden');
+    showOnly(null);
     S.paused = false; last = performance.now();
-  });
+  }
+  function togglePause() { if (S.paused) resume(); else pause(); }
+  $('pauseBtn').addEventListener('click', pause);
+  $('pauseBtn2').addEventListener('click', pause);
+  $('resumeBtn').addEventListener('click', resume);
+  $('quitBtn').addEventListener('click', showMenu);
   document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
   window.addEventListener('pagehide', pause);
+
+  // chặn cuộn, phóng to, chạm đúp trên iOS
+  document.addEventListener('touchmove', (e) => { if (!e.target.closest('.overlay')) e.preventDefault(); }, { passive: false });
+  document.addEventListener('gesturestart', (e) => e.preventDefault());
+  document.addEventListener('dblclick', (e) => e.preventDefault());
+  document.addEventListener('contextmenu', (e) => e.preventDefault());
 
   window.addEventListener('resize', resize);
   window.addEventListener('orientationchange', () => setTimeout(resize, 200));
   if (window.visualViewport) window.visualViewport.addEventListener('resize', resize);
 
-  // Hình gà trong bảng điểm của màn hình chờ
+  // hình gà trong menu
   document.querySelectorAll('canvas.icon').forEach((cv) => {
     cv.width = 22; cv.height = 22;
     cv.getContext('2d').drawImage(Sprites.chicken(cv.dataset.type, 1), 0, 0);
   });
-  $('hiTitle').textContent = S.hi.toLocaleString('vi-VN');
   const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   if (isIOS && !navigator.standalone) $('iosHint').style.display = 'block';
 
-  // cho phép kiểm thử tự động
-  window.__game = { S, get W() { return W; }, get H() { return H; }, neckOf, throwRing };
+  // cho kiểm thử tự động
+  window.__game = { S, KB, get W() { return W; }, get H() { return H; }, get views() { return views; }, neckOf, throwRing, flickOf, startMode, get layout() { return layout; }, setLayout(l) { vsLayout = l; } };
 
-  resize();
-  updateHud();
+  showMenu();
   requestAnimationFrame(frame);
 })();

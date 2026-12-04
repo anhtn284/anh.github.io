@@ -112,5 +112,11 @@ const Sfx = (() => {
     perfect() { melody([N.C6, N.G5, N.C6, N.G5, N.C6], 0.08, { vol: 0.1 }, 0.8); },
     gameOver() { melody([N.G4, N.F4, N.E4, N.D4, N.C4], 0.22, { type: 'triangle', vol: 0.18 }); },
     tick() { tone(1500, 0.03, { vol: 0.05 }); },
+    countBeep() { tone(660, 0.12, { vol: 0.12 }); },
+    go() { tone(1320, 0.25, { vol: 0.12 }); },
+    combo(level) { tone(700 + level * 140, 0.06, { vol: 0.08, delay: 0.18 }); tone(900 + level * 140, 0.08, { vol: 0.08, delay: 0.24 }); },
+    bonus() { melody([N.C6, N.E5, N.G5, N.C6], 0.06, { vol: 0.1 }, 0.15); },
+    win() { melody([N.C5, N.E5, N.G5, N.C6, 0, N.A5, N.C6], 0.12, { vol: 0.12 }); },
+    whiff() { noise(0.12, { vol: 0.1, freq: 400, to: 900, q: 1 }); },
   };
 })();
