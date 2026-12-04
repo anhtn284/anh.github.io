@@ -995,7 +995,9 @@
     ctx.drawImage(fg, 0, 0);
     for (const p of S.parts) { ctx.fillStyle = p.col; ctx.fillRect(Math.round(p.x), Math.round(p.y), 2, 1); }
     for (const p of S.poops) drawPoop(p);
-    for (const r of S.thrown) if (r.state !== 'stuck') drawRing(ctx, r);
+    // 2 người chia đôi: vòng đang bay vẽ riêng từng khung (vòng đối thủ bay từ phía đối thủ xuống)
+    const split = views.length > 1;
+    for (const r of S.thrown) if (r.state !== 'stuck' && !(split && r.state === 'fly')) drawRing(ctx, r);
     for (const p of S.pops) {
       if (p.t > 0.8 && ((p.t * 20) | 0) % 2) continue;
       Sprites.text(ctx, p.text, Math.round(p.x - Sprites.textWidth(p.text) / 2), Math.round(p.y), p.color);
@@ -1025,6 +1027,19 @@
   function drawViewOverlay(v) {
     const g = vctx;
     const own = v.player;
+    if (views.length > 1) {
+      for (const r of S.thrown) {
+        if (r.state !== 'fly') continue;
+        if (r.owner === own) { drawRing(g, r); continue; }
+        // vòng của đối thủ: xuất phát từ mép trên (phía người ngồi đối diện) rồi bay xuống đích
+        const e = r.p, sx = W - r.sx, sy = -14;
+        drawRing(g, Object.assign({}, r, {
+          x: sx + (r.tx - sx) * e,
+          y: sy + (r.ty - sy) * e - Math.sin(Math.PI * e) * r.arc * 0.4,
+          r: 7 + 2 * e,
+        }));
+      }
+    }
     for (const d of drags.values()) {
       if (d.v !== v || !canThrow()) continue;
       const last = d.samples[d.samples.length - 1];
@@ -1224,7 +1239,7 @@
   const isTouch = (navigator.maxTouchPoints || 0) > 0 && window.matchMedia('(pointer: coarse)').matches;
   let vsLayout = isTouch ? 'opposite' : 'side';
   const CTRL_TEXT = {
-    opposite: 'Đặt máy nằm giữa hai người. Mỗi người chạm, giữ và hất vòng trên nửa màn hình của mình.',
+    opposite: 'Đặt máy nằm giữa hai người. Mỗi người chạm, giữ và hất vòng trên nửa màn hình của mình.\nHai nửa cùng hiện một đàn gà chung (nhìn từ hai phía): ai tròng cổ trước thì được con đó. Vòng của bạn bay từ dưới lên, vòng của đối thủ bay từ trên xuống.',
     side: 'Một màn hình chung, hai người cùng ném vào một đàn gà.\nNgười 1 – bàn phím, ném từ góc trái: W A S D di chuyển tâm ngắm, giữ Space để lấy lực, thả ra đúng lúc thanh lực ở vạch trắng để ném trúng tâm.\nNgười 2 – chuột, ném từ nửa phải: nhấn giữ, hất chuột về phía con gà rồi thả.',
   };
   function renderTeamChoice() {
