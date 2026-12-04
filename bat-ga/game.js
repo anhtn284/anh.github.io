@@ -33,7 +33,11 @@
     rooster: { score: 1000, speed: 62 },
     golden:  { score: 2500, speed: 88 },
   };
-  const TIMED_LEN = 90;
+  const VS_LEN = 90;           // 2 người đấu: 90 giây
+  const TIME_LEN = 45;         // ném theo giờ: 45 giây
+  const TIME_TOTAL = 200;      // ném theo giờ: tổng số gà trong cả lượt
+  const TIME_LIFE = 3;         // mỗi con gà chỉ ở lại 3 giây
+  const modeLen = () => (S.mode === 'time' ? TIME_LEN : VS_LEN);
   const FLICK = 0.32;          // hất 1 chiều cao màn hình/giây → vòng bay ~1/3 màn hình
   const RING_COL = [['#f8c800', '#e02010'], ['#ffffff', '#2068f8']];
   // 2 người: mỗi người thuộc một đội; màu vòng, màu chữ theo đội
@@ -146,7 +150,7 @@
     round: 1, results: [], next: 0, rings: 3, waveTime: 0, waveMax: 1,
     timeLeft: 0, elapsed: 0, spawnT: 0, lastTick: 0, lastTaunt: 0,
     players: [newPlayer(), newPlayer()],
-    chickens: [], thrown: [], parts: [], pops: [], dog: null, timer: 0, flash: 0,
+    chickens: [], thrown: [], parts: [], pops: [], poops: [], spawned: 0, dog: null, timer: 0, flash: 0,
     hiClassic: store.num('batga_hi'), hiTime: store.num('batga_hi_time'),
   };
   const KB = { x: 0, y: 0, charging: false, t: 0 };   // người chơi bàn phím (2 người, cạnh nhau)
@@ -160,7 +164,7 @@
   function need() { return Math.min(9, 6 + Math.floor((S.round - 1) / 2)); }
   function speedMul() {
     if (S.mode === 'classic') return Math.min(2.1, 1 + 0.12 * (S.round - 1));
-    if (timed()) return 0.9 + 0.6 * Math.min(1, S.elapsed / TIMED_LEN);
+    if (timed()) return 0.9 + 0.6 * Math.min(1, S.elapsed / modeLen());
     return 0.8;
   }
   function comboMult(c) { return c >= 10 ? 4 : c >= 6 ? 3 : c >= 3 ? 2 : 1; }
@@ -185,12 +189,12 @@
       vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, speed: sp,
       state: 'rise', t: 0, turnT: rand(0.5, 1.5), anim: rand(0, 1),
       face: Math.random() < 0.5 ? -1 : 1, ring: null,
-      life: timed() ? Math.max(4, rand(6, 9) - S.elapsed * 0.03) : null,
+      life: S.mode === 'time' && !demo ? TIME_LIFE : timed() ? Math.max(4, rand(6, 9) - S.elapsed * 0.03) : null,
     };
   }
 
   function resetWorld() {
-    S.chickens = []; S.thrown = []; S.parts = []; S.pops = []; S.dog = null;
+    S.chickens = []; S.thrown = []; S.parts = []; S.pops = []; S.poops = []; S.dog = null; S.spawned = 0;
     S.players = [newPlayer(), newPlayer()];
     drags.clear(); KB.charging = false;
     clearBubbles();
@@ -304,7 +308,7 @@
     setupViews(mode);
     resetWorld();
     $('modeLabel').textContent = mode === 'time' ? 'THEO GIỜ' : '2 NGƯỜI';
-    S.timeLeft = TIMED_LEN; S.elapsed = 0; S.spawnT = 0; S.lastTick = 0;
+    S.timeLeft = modeLen(); S.elapsed = 0; S.spawnT = 0; S.lastTick = 0; S.spawned = 0;
     KB.x = W / 2; KB.y = H * 0.4;
     S.state = 'countdown'; S.timer = 3.6; S.lastCount = 0;
     updateHud();
@@ -323,15 +327,28 @@
       S.timeLeft -= dt; S.elapsed += dt;
       const sec = Math.ceil(S.timeLeft);
       if (sec <= 10 && sec !== S.lastTick && sec > 0) { S.lastTick = sec; Sfx.tick(); }
-      const target = Math.min(5, 3 + Math.floor(S.elapsed / 30)) + (S.mode === 'versus' ? 1 : 0);
-      const alive = S.chickens.filter(catchable).length;
       S.spawnT -= dt;
-      if (alive < target && S.spawnT <= 0) {
-        S.chickens.push(makeChicken(-1));
-        S.spawnT = rand(0.3, 0.9);
-        if (Math.random() < 0.4) Sfx.cluck();
+      if (S.mode === 'time') {
+        // 200 con gà rải đều trong thời gian còn lại
+        const remaining = TIME_TOTAL - S.spawned;
+        if (remaining > 0 && S.spawnT <= 0) {
+          S.chickens.push(makeChicken(-1));
+          S.spawned++;
+          S.spawnT = Math.max(0.05, S.timeLeft / remaining) * rand(0.5, 1.5);
+          if (Math.random() < 0.15) Sfx.cluck();
+        }
+        const flying = S.chickens.some((c) => catchable(c));
+        if (S.spawned >= TIME_TOTAL && !flying) { endTimed(); }
+      } else {
+        const target = Math.min(5, 3 + Math.floor(S.elapsed / 30)) + 1;
+        const alive = S.chickens.filter(catchable).length;
+        if (alive < target && S.spawnT <= 0) {
+          S.chickens.push(makeChicken(-1));
+          S.spawnT = rand(0.3, 0.9);
+          if (Math.random() < 0.4) Sfx.cluck();
+        }
       }
-      if (S.timeLeft <= 0) { S.timeLeft = 0; endTimed(); }
+      if (S.state === 'play' && S.timeLeft <= 0) { S.timeLeft = 0; endTimed(); }
       updateHud();
     } else if (S.state === 'end') {
       S.timer -= dt;
@@ -343,7 +360,7 @@
   function endTimed() {
     S.state = 'end'; S.timer = 2.4; S.shown = false;
     drags.clear(); KB.charging = false;
-    for (const c of S.chickens) if (c.state === 'fly' || c.state === 'rise') startTaunt(c);
+    for (const c of S.chickens) if (c.state === 'fly' || c.state === 'rise') { if (S.mode === 'time') startPoop(c); else startTaunt(c); }
     let line, mood = 'sneer';
     if (S.mode === 'versus') {
       const [a, b] = S.players;
@@ -351,8 +368,8 @@
       Sfx.win();
     } else {
       const n = S.players[0].caught;
-      if (n < 8) { mood = 'laugh'; line = 'Ha ha! Có ' + n + ' con thôi á?'; Sfx.gameOver(); }
-      else if (n < 20) { line = 'Cũng tàm tạm...'; Sfx.roundClear(); }
+      if (n < 20) { mood = 'laugh'; line = 'Ha ha! Có ' + n + ' con thôi á?'; Sfx.gameOver(); }
+      else if (n < 50) { line = 'Cũng tàm tạm...'; Sfx.roundClear(); }
       else { mood = 'sneer2'; line = 'Hứ... ăn may thôi!'; Sfx.win(); }
     }
     S.dog = { x: W / 2, y: grassTop + 30, t: 0, mood, line, said: false, stay: true };
@@ -365,7 +382,7 @@
     if (newHi) { S.hiTime = p.score; store.set('batga_hi_time', p.score); }
     hideViewMsg();
     showResults(0, 'HẾT GIỜ!', [
-      'Bắt được ' + p.caught + ' con gà trong ' + TIMED_LEN + ' giây.',
+      'Bắt được ' + p.caught + '/' + S.spawned + ' con gà trong ' + TIME_LEN + ' giây.',
       'Combo dài nhất: ' + p.best + ' con liên tiếp.',
     ], p.score, newHi ? '★ KỶ LỤC MỚI! ★' : 'KỶ LỤC: ' + fmt(S.hiTime));
   }
@@ -437,7 +454,7 @@
 
   // điểm cổ gà
   function neckOf(c) { return { x: c.x + 4 * c.face, y: c.y - 1 }; }
-  function catchable(c) { return !c.demo && (c.state === 'fly' || c.state === 'rise'); }
+  function catchable(c) { return !c.demo && (c.state === 'fly' || c.state === 'rise' || c.state === 'poop'); }
 
   function updateRings(dt) {
     for (const r of S.thrown) {
@@ -528,6 +545,12 @@
   }
 
   /* ================= Gà ================= */
+  // ném theo giờ: gà hết 3 giây mà chưa bị bắt thì ị một bãi rồi bay đi
+  function startPoop(c) {
+    c.state = 'poop'; c.t = 0; c.escaped = true; c.pooped = false;
+  }
+  const POOP_SAY = ['Ị nè!', 'Tặng bạn nè!', 'Bộp!', 'Lêu lêu!'];
+
   function startTaunt(c) {
     c.state = 'taunt'; c.t = 0; c.escaped = true;
     c.tauntDur = S.mode === 'classic' ? 1.2 : 0.8;
@@ -541,6 +564,18 @@
       case 'rise':
         c.x += c.vx * 0.4 * dt; c.y -= 70 * dt;
         if (c.y < grassTop - 18) c.state = 'fly';
+        if (c.life != null && S.mode === 'time' && S.state === 'play') c.life -= dt;
+        break;
+      case 'poop':
+        // đứng vỗ cánh tại chỗ, ị, rồi bay mất
+        c.y += Math.sin(c.t * 30) * 0.2;
+        if (!c.pooped && c.t > 0.25) {
+          c.pooped = true;
+          S.poops.push({ x: c.x - 7 * c.face, y: c.y + 6, vy: 10, t: 0, landed: false });
+          Sfx.plop();
+          if (Math.random() < 0.12) say(c, pick(POOP_SAY), 0.7, -14);
+        }
+        if (c.t > 0.6) { c.state = 'flee'; c.vy = -170; c.vx = rand(-30, 30); }
         break;
       case 'fly': {
         c.x += c.vx * dt; c.y += c.vy * dt;
@@ -557,7 +592,7 @@
         if (Math.abs(c.vx) > 3) c.face = c.vx > 0 ? 1 : -1;
         if (c.life != null && S.state === 'play') {
           c.life -= dt;
-          if (c.life <= 0) startTaunt(c);
+          if (c.life <= 0) { if (S.mode === 'time') startPoop(c); else startTaunt(c); }
         }
         if (!c.demo && Math.random() < dt * 0.6) Sfx.flap();
         break;
@@ -774,6 +809,14 @@
     }
     for (const p of S.parts) { p.t += dt; p.vy += 60 * dt; p.vx *= 0.97; p.x += p.vx * dt + Math.sin(p.t * 8) * 0.3; p.y += p.vy * dt; }
     S.parts = S.parts.filter((p) => p.t < p.life);
+    for (const p of S.poops) {
+      p.t += dt;
+      if (!p.landed) {
+        p.vy += 260 * dt; p.y += p.vy * dt;
+        if (p.y >= grassTop + 9) { p.y = grassTop + 9; p.landed = true; p.t = 0; Sfx.splat(); }
+      }
+    }
+    S.poops = S.poops.filter((p) => !p.landed || p.t < 4);
     for (const p of S.pops) { p.t += dt; p.y -= 18 * dt; }
     S.pops = S.pops.filter((p) => p.t < 1);
   }
@@ -815,6 +858,23 @@
     }
   }
 
+  // bãi phân pixel: viên rơi xuống, đáp xuống cỏ thành đống xoắn
+  function drawPoop(p) {
+    const px = Sprites.px;
+    const x = Math.round(p.x), y = Math.round(p.y);
+    if (!p.landed) {
+      px(ctx, x - 2, y - 2, '#000', 4, 4);
+      px(ctx, x - 1, y - 1, '#7c4410', 2, 2);
+      return;
+    }
+    if (p.t > 3 && ((p.t * 10) | 0) % 2) return;   // nhấp nháy rồi biến mất
+    const rows = ['...kk...', '..kbbk..', '.kbBbbk.', '.kkkkkk.', 'kbbBbbbk', 'kbbbbbbk', '.kkkkkk.'];
+    const col = { k: '#000', b: '#7c4410', B: '#c07830' };
+    rows.forEach((r, j) => {
+      for (let i = 0; i < r.length; i++) if (col[r[i]]) px(ctx, x - 4 + i, y - 6 + j, col[r[i]], 1, 1);
+    });
+  }
+
   function drawWorld() {
     ctx.drawImage(bg, 0, 0);
     for (const r of S.thrown) if (r.state === 'stuck') drawRing(ctx, r, false);
@@ -827,6 +887,7 @@
     }
     ctx.drawImage(fg, 0, 0);
     for (const p of S.parts) { ctx.fillStyle = p.col; ctx.fillRect(Math.round(p.x), Math.round(p.y), 2, 1); }
+    for (const p of S.poops) drawPoop(p);
     for (const r of S.thrown) if (r.state !== 'stuck') drawRing(ctx, r);
     for (const p of S.pops) {
       if (p.t > 0.8 && ((p.t * 20) | 0) % 2) continue;
@@ -984,7 +1045,7 @@
         t.textContent = fmtTime(S.timeLeft);
         t.classList.toggle('warn', S.timeLeft <= 10);
         q('caught').textContent = pl.caught;
-        q('combo').textContent = pl.combo >= 3 ? 'COMBO ' + pl.combo + ' · x' + comboMult(pl.combo) : 'CON GÀ';
+        q('combo').textContent = pl.combo >= 3 ? 'COMBO ' + pl.combo + ' · x' + comboMult(pl.combo) : 'CON GÀ · CÒN ' + (TIME_TOTAL - S.spawned);
         q('score').textContent = String(pl.score).padStart(6, '0');
       } else if (S.mode === 'versus' && shared()) {
         const t = q('time');

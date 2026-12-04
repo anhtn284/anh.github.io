@@ -117,6 +117,8 @@ const Sfx = (() => {
     combo(level) { tone(700 + level * 140, 0.06, { vol: 0.08, delay: 0.18 }); tone(900 + level * 140, 0.08, { vol: 0.08, delay: 0.24 }); },
     bonus() { melody([N.C6, N.E5, N.G5, N.C6], 0.06, { vol: 0.1 }, 0.15); },
     win() { melody([N.C5, N.E5, N.G5, N.C6, 0, N.A5, N.C6], 0.12, { vol: 0.12 }); },
+    plop() { tone(520, 0.08, { type: 'triangle', vol: 0.1, to: 200 }); },
+    splat() { noise(0.1, { vol: 0.12, freq: 300, type: 'lowpass' }); },
     whiff() { noise(0.12, { vol: 0.1, freq: 400, to: 900, q: 1 }); },
   };
 })();
