@@ -270,7 +270,8 @@
   function updateClassic(dt) {
     if (S.state === 'play') {
       S.waveTime -= dt;
-      const inAir = S.thrown.some((r) => r.state === 'fly');
+      // vòng còn đang bay hoặc đang rơi (còn cơ hội trúng) thì chưa hết lượt
+      const inAir = S.thrown.some((r) => r.state === 'fly' || (r.state === 'drop' && r.y < grassTop));
       if (S.waveTime <= 0 || (S.rings <= 0 && !inAir)) {
         let changed = false;
         for (const c of S.chickens) {
@@ -436,15 +437,32 @@
         }
         if (r.state === 'fly' && r.p >= 1) {
           r.state = 'drop'; r.vx = rand(-20, 20); r.vy = -30;
-          S.players[r.owner].combo = 0;
           Sfx.miss();
-          if (timed()) updateHud();
         }
       } else if (r.state === 'drop') {
         r.vy += 380 * dt; r.x += r.vx * dt; r.y += r.vy * dt; r.spin += dt * 10;
+        // vòng hụt rơi xuống vẫn có thể tròng trúng cổ con gà bên dưới
+        if (r.vy > 0 && r.y < grassTop) {
+          for (const c of S.chickens) {
+            if (!catchable(c)) continue;
+            const n = neckOf(c);
+            if (Math.abs(n.x - r.x) < 7 && Math.abs(n.y - r.y) < 5) {
+              hitChicken(c, r);
+              say(c, pick(['Hên quá!', 'Rơi trúng luôn!', 'Ối giời!']), 0.9, -22);
+              break;
+            }
+          }
+        }
       } else if (r.state === 'stuck') {
         const n = neckOf(r.c);
         r.x = n.x; r.y = n.y + (r.c.flip ? -2 : 0) + 1;
+      }
+    }
+    for (const r of S.thrown) {
+      // vòng rơi hẳn xuống đất mà không trúng con nào → mất combo
+      if (r.state === 'drop' && r.y > H + 20) {
+        S.players[r.owner].combo = 0;
+        if (timed()) updateHud();
       }
     }
     S.thrown = S.thrown.filter((r) => !(r.state === 'drop' && r.y > H + 20) && !(r.state === 'stuck' && r.c.state === 'landed'));
