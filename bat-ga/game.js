@@ -1331,7 +1331,7 @@
   });
   const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   if (isIOS && !navigator.standalone) $('iosHint').style.display = 'block';
-  if (/Windows/.test(navigator.userAgent) && /^https?:$/.test(location.protocol) && location.hostname !== '127.0.0.1') $('dlWin').style.display = 'block';
+  if (/Windows/.test(navigator.userAgent) && /^https?:$/.test(location.protocol) && location.hostname !== '127.0.0.1' && window.top === window) $('dlWin').style.display = 'block';
 
   // cho kiểm thử tự động
   window.__game = { S, KB, makeBoss, startBossWave, TYPES, get W() { return W; }, get H() { return H; }, get views() { return views; }, neckOf, throwRing, flickOf, startMode, get layout() { return layout; }, setLayout(l) { vsLayout = l; } };
