@@ -32,6 +32,7 @@ html, body {
   justify-content: space-between;
   padding: calc(env(safe-area-inset-top) + 8px) calc(env(safe-area-inset-right) + 10px) 0 calc(env(safe-area-inset-left) + 10px);
   pointer-events: none;
+  z-index: 6;
 }
 #topbar .right { display: flex; gap: 8px; }
 .pill {
@@ -164,7 +165,7 @@ body.vs #midbar { display: block; }
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: calc(env(safe-area-inset-top) + 10px) 12px calc(env(safe-area-inset-bottom) + 10px);
+  padding: calc(env(safe-area-inset-top) + 50px) 12px calc(env(safe-area-inset-bottom) + 10px);
   background: rgba(0, 0, 0, .35);
   overflow-y: auto;
   touch-action: pan-y;
@@ -236,6 +237,8 @@ button.mode:active, .seg button:active, button.big:active { transform: translate
 #goLines p { font-size: 15px; line-height: 1.45; }
 .final { font-size: 22px; margin: 8px 0 4px; }
 .hi { font-size: 13px; color: #f8d878; margin-top: 8px; }
+.dl { display: none; font-size: 13px; color: #a8e4fc; margin-top: 8px; }
+.dl a { color: #a8e4fc; }
 .ios-hint { font-size: 11px; color: #aaa; margin-top: 8px; line-height: 1.4; display: none; }
 
 button.big {
@@ -265,6 +268,7 @@ button.link {
 .vmsg button.big { font-size: 18px; padding: 6px 20px; }
 
 @media (max-height: 560px) {
+  .overlay { padding-top: calc(env(safe-area-inset-top) + 44px); }
   h1 { font-size: 24px; margin-bottom: 6px; } h1 br { display: none; } h1 span { font-size: 26px; }
   .panel { padding: 10px 16px; }
   .how { font-size: 13px; margin-bottom: 6px; }

@@ -1255,6 +1255,31 @@
   muteBtn.addEventListener('click', () => { Sfx.unlock(); Sfx.setMuted(!Sfx.isMuted()); renderMute(); });
   renderMute();
 
+  // nút toàn màn hình (máy tính, iPad, Android; iPhone dùng "Thêm vào MH chính")
+  const fsBtn = $('fsBtn');
+  const de = document.documentElement;
+  const fsOn = () => document.fullscreenElement || document.webkitFullscreenElement;
+  const standalone = navigator.standalone || matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
+  if ((document.fullscreenEnabled || document.webkitFullscreenEnabled) && !standalone) fsBtn.classList.remove('hidden');
+  fsBtn.addEventListener('click', () => {
+    Sfx.unlock();
+    try {
+      if (fsOn()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      else {
+        const r = (de.requestFullscreen || de.webkitRequestFullscreen).call(de, { navigationUI: 'hide' });
+        if (r && r.catch) r.catch(() => {});
+      }
+    } catch (e) { /* trình duyệt không cho */ }
+  });
+  const renderFs = () => { fsBtn.textContent = fsOn() ? '⛶ THOÁT' : '⛶ TOÀN MH'; setTimeout(resize, 100); };
+  document.addEventListener('fullscreenchange', renderFs);
+  document.addEventListener('webkitfullscreenchange', renderFs);
+
+  // lưu sẵn để chơi không cần mạng (khi chạy trên web thật)
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+    try { navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) { /* bỏ qua */ }
+  }
+
   function pause() {
     if (S.mode === 'menu' || S.paused || S.state === 'over' || S.state === 'end') return;
     S.paused = true; Sfx.suspend();
@@ -1291,6 +1316,7 @@
   });
   const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   if (isIOS && !navigator.standalone) $('iosHint').style.display = 'block';
+  if (/Windows/.test(navigator.userAgent) && /^https?:$/.test(location.protocol) && location.hostname !== '127.0.0.1') $('dlWin').style.display = 'block';
 
   // cho kiểm thử tự động
   window.__game = { S, KB, makeBoss, startBossWave, TYPES, get W() { return W; }, get H() { return H; }, get views() { return views; }, neckOf, throwRing, flickOf, startMode, get layout() { return layout; }, setLayout(l) { vsLayout = l; } };
