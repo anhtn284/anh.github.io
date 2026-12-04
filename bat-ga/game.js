@@ -36,13 +36,21 @@
   const TIMED_LEN = 90;
   const FLICK = 0.32;          // hất 1 chiều cao màn hình/giây → vòng bay ~1/3 màn hình
   const RING_COL = [['#f8c800', '#e02010'], ['#ffffff', '#2068f8']];
+  // 2 người: mỗi người thuộc một đội; màu vòng, màu chữ theo đội
+  const TEAMS = [
+    { name: 'Bell', css: '#fc7460' },
+    { name: 'Nhót', css: '#68a8fc' },
+  ];
+  let p1Team = store.num('batga_team') === 1 ? 1 : 0;   // đội của người 1; người 2 là đội còn lại
+  const teamOf = (player) => (S.mode === 'versus' ? (player === 0 ? p1Team : 1 - p1Team) : 0);
+  const teamName = (player) => 'Đội ' + TEAMS[teamOf(player)].name;
 
   const TAUNTS = ['Lêu lêu!', 'Hụt rồi nhé!', 'Bắt được tui đâu!', 'Cục ta cục tác!', 'Lêu lêu ~'];
   const DOG_LINES = ['Hứ!', 'Chậc chậc...', 'Tay mơ quá!', 'Gà thôi mà cũng hụt?', 'Ném thế à?', 'Haizz...'];
 
   /* ================= Khung nhìn (1 người: 1 khung, 2 người: 2 khung) ================= */
   let views = [];
-  let layout = 'single';              // single | side (cạnh nhau) | opposite (đối diện)
+  let layout = 'opposite';            // 2 người: side (chung màn hình, máy tính) | opposite (đối diện, iPad)
   const viewsEl = $('views');
 
   function makeView(player) {
@@ -61,9 +69,8 @@
   function setupViews(mode) {
     clearBubbles();
     viewsEl.innerHTML = '';
-    views = mode === 'versus' ? [makeView(0), makeView(1)] : [makeView(0)];
-    document.body.classList.toggle('vs', mode === 'versus');
-    document.body.classList.toggle('side', mode === 'versus' && layout === 'side');
+    views = mode === 'versus' && !shared() ? [makeView(0), makeView(1)] : [makeView(0)];
+    document.body.classList.toggle('vs', views.length > 1);
     document.body.classList.toggle('menu', mode === 'menu');
     views.forEach((v) => buildHud(v, mode));
     resize();
@@ -90,11 +97,7 @@
   function layoutViews() {
     const vw = window.innerWidth, vh = window.innerHeight;
     if (views.length === 1) { place(views[0], 0, 0, vw, vh, 0); return; }
-    if (layout === 'side') {
-      const hw = Math.floor(vw / 2);
-      place(views[0], 0, 0, hw, vh, 0);
-      place(views[1], hw, 0, vw - hw, vh, 0);
-    } else if (vh >= vw) {
+    if (vh >= vw) {
       // máy dựng đứng: người 1 ngồi phía trên (quay ngược), người 2 phía dưới
       const hh = Math.floor(vh / 2);
       place(views[0], 0, 0, vw, hh, 180);
@@ -151,6 +154,9 @@
   const drags = new Map();                              // pointerId → đang cầm vòng
 
   const timed = () => S.mode === 'time' || S.mode === 'versus';
+  // 2 người trên máy tính: một màn hình chung, người 1 (bàn phím) ném từ góc trái, người 2 (chuột) từ nửa phải
+  function shared() { return S.mode === 'versus' && layout === 'side'; }
+  const KB_ORIGIN = () => ({ x: Math.round(W * 0.22), y: groundY - 4 });
   function need() { return Math.min(9, 6 + Math.floor((S.round - 1) / 2)); }
   function speedMul() {
     if (S.mode === 'classic') return Math.min(2.1, 1 + 0.12 * (S.round - 1));
@@ -308,7 +314,7 @@
     if (S.state === 'countdown') {
       S.timer -= dt;
       const n = Math.ceil(S.timer - 0.6);
-      if (n > 0 && n !== S.lastCount) { S.lastCount = n; viewMsg(String(n), S.mode === 'versus' ? 'Ai tròng cổ trước là thắng!' : 'Hất tay để ném vòng!'); Sfx.countBeep(); }
+      if (n > 0 && n !== S.lastCount) { S.lastCount = n; viewMsg(String(n), S.mode === 'versus' ? teamName(0) + ' đấu ' + teamName(1) : 'Hất tay để ném vòng!'); Sfx.countBeep(); }
       if (n <= 0 && S.lastCount !== 0) { S.lastCount = 0; viewMsg('BẮT!'); Sfx.go(); }
       if (S.timer <= 0) { hideViewMsg(); S.state = 'play'; }
       return;
@@ -367,16 +373,30 @@
   function showVersusResults() {
     for (const v of views) {
       const me = S.players[v.player], op = S.players[1 - v.player];
-      const res = me.score === op.score ? 'HOÀ!' : me.score > op.score ? 'THẮNG!' : 'THUA!';
+      let res, cls, lines;
+      if (shared()) {
+        const [a, b] = S.players;
+        const w = a.score > b.score ? 0 : 1;
+        res = a.score === b.score ? 'HOÀ!' : teamName(w).toUpperCase() + ' THẮNG!';
+        cls = a.score === b.score ? '' : 't' + teamOf(w);
+        lines = [
+          teamName(0) + ' (bàn phím): ' + a.caught + ' con · ' + fmt(a.score) + ' điểm',
+          teamName(1) + ' (chuột): ' + b.caught + ' con · ' + fmt(b.score) + ' điểm',
+        ];
+      } else {
+        res = me.score === op.score ? 'HOÀ!' : me.score > op.score ? 'THẮNG!' : 'THUA!';
+        cls = res === 'THẮNG!' ? 'win' : res === 'THUA!' ? 'lose' : '';
+        lines = [
+          teamName(v.player) + ' (bạn): ' + me.caught + ' con · ' + fmt(me.score) + ' điểm',
+          teamName(1 - v.player) + ': ' + op.caught + ' con · ' + fmt(op.score) + ' điểm',
+        ];
+      }
       v.msg.innerHTML = '';
       const t = document.createElement('div');
-      t.className = 'vres ' + (res === 'THẮNG!' ? 'win' : res === 'THUA!' ? 'lose' : '');
+      t.className = 'vres ' + cls;
       t.textContent = res;
       v.msg.appendChild(t);
-      for (const line of [
-        'Bạn: ' + me.caught + ' con · ' + fmt(me.score) + ' điểm',
-        'Đối thủ: ' + op.caught + ' con · ' + fmt(op.score) + ' điểm',
-      ]) {
+      for (const line of lines) {
         const d = document.createElement('div');
         d.className = 'vsub';
         d.textContent = line;
@@ -483,7 +503,7 @@
     }
     const pts = TYPES[c.type].score * mult;
     pl.score += pts;
-    const col = S.mode === 'versus' ? (r.owner ? '#68a8fc' : '#fc7460') : (c.type === 'golden' ? '#f8d030' : '#ffffff');
+    const col = S.mode === 'versus' ? TEAMS[teamOf(r.owner)].css : (c.type === 'golden' ? '#f8d030' : '#ffffff');
     S.pops.push({ x: c.x, y: c.y - 14, t: 0, text: '+' + pts, color: col });
     if (mult > 1) {
       S.pops.push({ x: c.x, y: c.y - 7, t: 0, text: 'x' + mult, color: '#f8d030' });
@@ -623,7 +643,11 @@
     return { x: (m[0] * dx + m[1] * dy) * k, y: (m[2] * dx + m[3] * dy) * k };
   }
   // vị trí cầm vòng: theo ngón tay nhưng luôn ở dải cỏ phía dưới
-  function holdPos(p) { return { x: clamp(p.x, 6, W - 6), y: clamp(p.y, grassTop + 4, groundY - 3) }; }
+  function holdPos(p, player) {
+    let lo = 6, hi = W - 6;
+    if (shared()) { if (player === 1) lo = Math.round(W / 2) + 6; else hi = Math.round(W / 2) - 6; }
+    return { x: clamp(p.x, lo, hi), y: clamp(p.y, grassTop + 4, groundY - 3) };
+  }
 
   function velocity(samples) {
     const last = samples[samples.length - 1];
@@ -638,12 +662,12 @@
   }
 
   // tính đường bay từ cú hất; null nếu chưa đủ mạnh hoặc không hất lên
-  function flickOf(samples) {
+  function flickOf(samples, player) {
     const v = velocity(samples);
     if (!v) return null;
     const sp = Math.hypot(v.vx, v.vy);
     if (sp < H * 0.3 || v.vy > -0.35 * sp) return null;
-    const o = holdPos(samples[samples.length - 1]);
+    const o = holdPos(samples[samples.length - 1], player);
     const dist = clamp((sp / H) * FLICK * H, 30, Math.hypot(W, H) * 1.2);
     return { ox: o.x, oy: o.y, tx: o.x + (v.vx / sp) * dist, ty: o.y + (v.vy / sp) * dist };
   }
@@ -662,9 +686,9 @@
     Sfx.unlock();
     const v = viewAt(e.clientX, e.clientY);
     if (!v || !canThrow()) return;
-    // 2 người cạnh nhau: chuột chỉ dành cho người bên phải
-    if (S.mode === 'versus' && layout === 'side' && e.pointerType === 'mouse' && v.player !== 1) return;
-    const d = { v, samples: [] };
+    let player = v.player;
+    if (shared()) player = e.pointerType === 'mouse' ? 1 : (e.clientX < window.innerWidth / 2 ? 0 : 1);
+    const d = { v, player, samples: [] };
     addSample(d, e);
     drags.set(e.pointerId, d);
     try { screen.setPointerCapture(e.pointerId); } catch (err) { /* bỏ qua */ }
@@ -681,9 +705,9 @@
     const lastS = d.samples[d.samples.length - 1];
     if ((e.timeStamp || performance.now()) - lastS.t > 110) addSample(d, e);
     if (!canThrow()) return;
-    const f = flickOf(d.samples);
+    const f = flickOf(d.samples, d.player);
     if (!f) { hint(d.v); return; }
-    throwRing(d.v.player, f.ox, f.oy, f.tx, f.ty);
+    throwRing(d.player, f.ox, f.oy, f.tx, f.ty);
   });
   window.addEventListener('pointercancel', (e) => drags.delete(e.pointerId));
 
@@ -704,7 +728,7 @@
     if (e.code === 'Space' && KB.charging) {
       KB.charging = false;
       if (!kbActive()) return;
-      const o = { x: W / 2, y: groundY - 4 };
+      const o = KB_ORIGIN();
       const f = 0.6 + 0.8 * kbPower();     // 0.5 lực = ném đúng tâm
       throwRing(0, o.x, o.y, o.x + (KB.x - o.x) * f, o.y + (KB.y - o.y) * f);
     }
@@ -777,7 +801,7 @@
     let rx = r.r, ry = r.r * 0.42;
     if (r.state === 'stuck') { rx = 6; ry = 2.4; }
     if (r.state === 'drop') rx = Math.max(2, Math.abs(Math.cos(r.spin)) * 9);
-    const cols = RING_COL[r.owner || 0];
+    const cols = RING_COL[teamOf(r.owner || 0)];
     const steps = Math.ceil(rx * 8);
     const spin = r.state === 'fly' ? r.spin : 0;
     for (let pass = 0; pass < 2; pass++) {
@@ -836,15 +860,15 @@
     for (const d of drags.values()) {
       if (d.v !== v || !canThrow()) continue;
       const last = d.samples[d.samples.length - 1];
-      const h = holdPos(last);
-      const f = flickOf(d.samples);
+      const h = holdPos(last, d.player);
+      const f = flickOf(d.samples, d.player);
       if (f) dotted(g, f.ox, f.oy, f.tx, f.ty, Math.min(28, Math.hypot(f.tx - f.ox, f.ty - f.oy) * 0.15), '#ffffff');
-      drawRing(g, { x: h.x, y: h.y, r: 12, state: 'held', owner: own });
+      drawRing(g, { x: h.x, y: h.y, r: 12, state: 'held', owner: d.player });
       if (f) reticle(g, f.tx, f.ty, '#ffffff');
     }
     if (kbActive() && own === 0 && (S.state === 'play' || S.state === 'countdown')) {
-      const o = { x: W / 2, y: groundY - 4 };
-      reticle(g, KB.x, KB.y, '#fc7460');
+      const o = KB_ORIGIN();
+      reticle(g, KB.x, KB.y, TEAMS[teamOf(0)].css);
       drawRing(g, { x: o.x, y: o.y, r: 11, state: 'held', owner: 0 });
       if (KB.charging) {
         const p = kbPower();
@@ -857,7 +881,7 @@
         Sprites.px(g, bx - 2, by + Math.round(bh * 0.42), '#ffffff', 8, 1);
         Sprites.px(g, bx - 2, by + Math.round(bh * 0.58), '#ffffff', 8, 1);
         const f = 0.6 + 0.8 * p;
-        dotted(g, o.x, o.y, o.x + (KB.x - o.x) * f, o.y + (KB.y - o.y) * f, 10, '#fc7460');
+        dotted(g, o.x, o.y, o.x + (KB.x - o.x) * f, o.y + (KB.y - o.y) * f, 10, TEAMS[teamOf(0)].css);
       }
     }
     if (S.mode === 'classic' && S.state === 'play') {
@@ -915,20 +939,20 @@
         '<div class="box"><div class="num time">1:30</div><div class="lbl">THỜI GIAN</div></div>' +
         '<div class="box grow"><div class="num caught">0</div><div class="lbl combo">CON GÀ</div></div>' +
         '<div class="box"><div class="num score">000000</div><div class="lbl">ĐIỂM</div></div>',
+      shared:
+        '<div class="box grow t' + teamOf(0) + '"><div class="num s0">0</div><div class="lbl c0"></div></div>' +
+        '<div class="box"><div class="num time">1:30</div><div class="lbl">GIỜ</div></div>' +
+        '<div class="box grow t' + teamOf(1) + '"><div class="num s1">0</div><div class="lbl c1"></div></div>',
       versus:
         '<div class="box"><div class="num time">1:30</div><div class="lbl">GIỜ</div></div>' +
         '<div class="box grow me"><div class="num score">0</div><div class="lbl combo">BẠN</div></div>' +
-        '<div class="box opp"><div class="num oscore">0</div><div class="lbl">ĐỐI THỦ</div></div>',
-    }[mode];
+        '<div class="box opp"><div class="num oscore">0</div><div class="lbl oname">ĐỐI THỦ</div></div>',
+    }[mode === 'versus' && shared() ? 'shared' : mode];
     v.hud.innerHTML = html;
     v.hud.classList.toggle('hidden', mode === 'menu');
-    v.el.classList.toggle('p1', mode === 'versus' && v.player === 0);
-    v.el.classList.toggle('p2', mode === 'versus' && v.player === 1);
-    if (mode === 'versus') {
-      v.tag.textContent = layout === 'side'
-        ? (v.player === 0 ? 'NGƯỜI 1 · BÀN PHÍM' : 'NGƯỜI 2 · CHUỘT')
-        : (v.player === 0 ? 'NGƯỜI 1' : 'NGƯỜI 2');
-    } else v.tag.textContent = '';
+    v.el.classList.toggle('t0', mode === 'versus' && teamOf(v.player) === 0);
+    v.el.classList.toggle('t1', mode === 'versus' && teamOf(v.player) === 1);
+    v.tag.textContent = mode === 'versus' && !shared() ? teamName(v.player).toUpperCase() : '';
   }
 
   function updateHud() {
@@ -962,6 +986,14 @@
         q('caught').textContent = pl.caught;
         q('combo').textContent = pl.combo >= 3 ? 'COMBO ' + pl.combo + ' · x' + comboMult(pl.combo) : 'CON GÀ';
         q('score').textContent = String(pl.score).padStart(6, '0');
+      } else if (S.mode === 'versus' && shared()) {
+        const t = q('time');
+        t.textContent = fmtTime(S.timeLeft);
+        t.classList.toggle('warn', S.timeLeft <= 10);
+        S.players.forEach((p, i) => {
+          q('s' + i).textContent = fmt(p.score);
+          q('c' + i).textContent = teamName(i).toUpperCase() + (i ? ' · CHUỘT · ' : ' · BÀN PHÍM · ') + p.caught + ' CON' + (p.combo >= 3 ? ' · x' + comboMult(p.combo) : '');
+        });
       } else if (S.mode === 'versus') {
         const op = S.players[1 - v.player];
         const t = q('time');
@@ -969,7 +1001,8 @@
         t.classList.toggle('warn', S.timeLeft <= 10);
         q('score').textContent = fmt(pl.score);
         q('oscore').textContent = fmt(op.score);
-        q('combo').textContent = 'BẠN · ' + pl.caught + ' CON' + (pl.combo >= 3 ? ' · x' + comboMult(pl.combo) : '');
+        q('oname').textContent = teamName(1 - v.player).toUpperCase();
+        q('combo').textContent = teamName(v.player).toUpperCase() + ' · ' + pl.caught + ' CON' + (pl.combo >= 3 ? ' · x' + comboMult(pl.combo) : '');
       }
     }
   }
@@ -1024,9 +1057,21 @@
   let vsLayout = isTouch ? 'opposite' : 'side';
   const CTRL_TEXT = {
     opposite: 'Đặt máy nằm giữa hai người. Mỗi người chạm, giữ và hất vòng trên nửa màn hình của mình.',
-    side: 'Bên trái – Người 1 (bàn phím): W A S D di chuyển tâm ngắm, giữ Space để lấy lực, thả ra đúng lúc vạch xanh để ném trúng tâm.\nBên phải – Người 2 (chuột): nhấn giữ, hất chuột về phía con gà rồi thả.',
+    side: 'Một màn hình chung, hai người cùng ném vào một đàn gà.\nNgười 1 – bàn phím, ném từ góc trái: W A S D di chuyển tâm ngắm, giữ Space để lấy lực, thả ra đúng lúc thanh lực ở vạch trắng để ném trúng tâm.\nNgười 2 – chuột, ném từ nửa phải: nhấn giữ, hất chuột về phía con gà rồi thả.',
   };
+  function renderTeamChoice() {
+    document.querySelectorAll('#vsSetup .teams button').forEach((b) => b.classList.toggle('on', +b.dataset.team === p1Team));
+    const who = vsLayout === 'side' ? ['Người 1 (bàn phím)', 'Người 2 (chuột)'] : ['Người 1', 'Người 2'];
+    $('teamP1').textContent = who[0] + ' chọn đội:';
+    $('teamNote').textContent = who[1] + ' là Đội ' + TEAMS[1 - p1Team].name + '.';
+  }
+  document.querySelectorAll('#vsSetup .teams button').forEach((b) => b.addEventListener('click', () => {
+    p1Team = +b.dataset.team;
+    store.set('batga_team', p1Team);
+    renderTeamChoice();
+  }));
   function renderLayoutChoice() {
+    renderTeamChoice();
     document.querySelectorAll('#vsSetup .seg button').forEach((b) => b.classList.toggle('on', b.dataset.layout === vsLayout));
     $('ctrlText').textContent = CTRL_TEXT[vsLayout];
   }
