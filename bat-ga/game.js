@@ -32,7 +32,17 @@
     hen:     { score: 500,  speed: 42 },
     rooster: { score: 1000, speed: 62 },
     golden:  { score: 2500, speed: 88 },
+    // gà siêu anh hùng: ném trúng 2 lần, điểm nhân đôi
+    cap:     { score: 1000, speed: 66, hp: 2, mult: 2, name: 'Gà Đội Trưởng' },
+    iron:    { score: 1000, speed: 74, hp: 2, mult: 2, name: 'Gà Người Sắt' },
+    spider:  { score: 1000, speed: 80, hp: 2, mult: 2, name: 'Gà Người Nhện' },
+    // boss cuối lượt: ném trúng 5 lần, sống 10 giây
+    beo:     { score: 10000, speed: 46, hp: 5, size: 2, name: 'BEO' },
+    nhot:    { score: 10000, speed: 46, hp: 5, size: 2, name: 'NHÓT' },
   };
+  const HERO_CHANCE = 0.05;
+  const BOSS_LIFE = 10;
+  const BOSS_RINGS = 8;        // chế độ cổ điển: số vòng cho lượt boss
   const VS_LEN = 90;           // 2 người đấu: 90 giây
   const TIME_LEN = 45;         // ném theo giờ: 45 giây
   const TIME_TOTAL = 200;      // ném theo giờ: tổng số gà trong cả lượt
@@ -42,7 +52,7 @@
   const RING_COL = [['#f8c800', '#e02010'], ['#ffffff', '#2068f8']];
   // 2 người: mỗi người thuộc một đội; màu vòng, màu chữ theo đội
   const TEAMS = [
-    { name: 'Bell', css: '#fc7460' },
+    { name: 'Beo', css: '#fc7460' },
     { name: 'Nhót', css: '#68a8fc' },
   ];
   let p1Team = store.num('batga_team') === 1 ? 1 : 0;   // đội của người 1; người 2 là đội còn lại
@@ -174,6 +184,7 @@
     const r = Math.random();
     const pg = Math.min(0.15, 0.06 + 0.012 * lvl);
     const pr = Math.min(0.45, 0.25 + 0.04 * lvl);
+    if (Math.random() < HERO_CHANCE) return pick(['cap', 'iron', 'spider']);
     if (r < pg) return 'golden';
     if (r < pg + pr) return 'rooster';
     return 'hen';
@@ -190,11 +201,28 @@
       state: 'rise', t: 0, turnT: rand(0.5, 1.5), anim: rand(0, 1),
       face: Math.random() < 0.5 ? -1 : 1, ring: null,
       life: S.mode === 'time' && !demo ? TIME_LIFE : timed() ? Math.max(4, rand(6, 9) - S.elapsed * 0.03) : null,
+      hp: TYPES[type].hp || 1, maxHp: TYPES[type].hp || 1, size: 1, hurtT: 0, tags: null,
     };
   }
 
+  // boss Beo hoặc Nhót: to gấp đôi, đội vương miện, ném 5 lần mới bắt được
+  function makeBoss(type = pick(['beo', 'nhot']), side = 0) {
+    const c = makeChicken(-1);
+    const sp = TYPES[type].speed * speedMul();
+    Object.assign(c, {
+      type, boss: true, size: 2, hp: 5, maxHp: 5, speed: sp,
+      x: side ? W / 2 + side * W / 4 : W / 2 + rand(-W / 5, W / 5),
+      vx: (side || (Math.random() < 0.5 ? -1 : 1)) * sp * 0.6, vy: -sp * 0.8,
+      life: timed() ? BOSS_LIFE : null,
+    });
+    c.tags = say(c, 'BOSS ' + TYPES[type].name, BOSS_LIFE + 2, -37, null, 'name');
+    S.bossOut = true;
+    Sfx.boss();
+    return c;
+  }
+
   function resetWorld() {
-    S.chickens = []; S.thrown = []; S.parts = []; S.pops = []; S.poops = []; S.dog = null; S.spawned = 0;
+    S.chickens = []; S.thrown = []; S.parts = []; S.pops = []; S.poops = []; S.dog = null; S.spawned = 0; S.bossOut = false;
     S.players = [newPlayer(), newPlayer()];
     drags.clear(); KB.charging = false;
     clearBubbles();
@@ -212,7 +240,7 @@
 
   function startRound() {
     S.results = new Array(10).fill(null);
-    S.next = 0;
+    S.next = 0; S.bossOut = false; S.bossCaught = false; S.ringsMax = 3;
     S.chickens = []; S.thrown = []; S.dog = null;
     $('modeLabel').textContent = 'MÀN ' + S.round;
     updateHud();
@@ -226,10 +254,19 @@
     S.chickens = [];
     for (let i = 0; i < n; i++) S.chickens.push(makeChicken(S.next + i));
     S.next += n;
-    S.rings = 3;
+    S.rings = S.ringsMax = 3;
     S.waveMax = S.waveTime = Math.max(4.5, 8 - 0.35 * (S.round - 1)) + (n === 2 ? 1.5 : 0);
     S.state = 'play';
     Sfx.cluck();
+    updateHud();
+  }
+
+  // cuối mỗi màn cổ điển: boss bay ra 10 giây, có 8 vòng
+  function startBossWave() {
+    S.chickens = [makeBoss()];
+    S.rings = S.ringsMax = BOSS_RINGS;
+    S.waveMax = S.waveTime = BOSS_LIFE;
+    S.state = 'play';
     updateHud();
   }
 
@@ -247,13 +284,16 @@
   function afterWave() {
     S.dog = null;
     clearBubbles();
-    if (S.next >= 10) endRound(); else startWave();
+    if (S.next < 10) startWave();
+    else if (!S.bossOut) startBossWave();
+    else endRound();
   }
 
   function endRound() {
     const caught = S.results.filter(Boolean).length;
-    if (caught >= need()) {
+    if (caught >= need() || S.bossCaught) {
       let sub = 'Bắt được ' + caught + '/10 con';
+      if (S.bossCaught && caught < need()) sub = 'Bắt được BOSS, qua màn luôn!';
       if (caught === 10) {
         const bonus = 10000 * Math.min(S.round, 5);
         S.players[0].score += bonus;
@@ -285,7 +325,7 @@
       if (S.waveTime <= 0 || (S.rings <= 0 && !inAir)) {
         let changed = false;
         for (const c of S.chickens) {
-          if (c.state === 'fly' || c.state === 'rise') { startTaunt(c); S.results[c.idx] = false; changed = true; }
+          if (c.state === 'fly' || c.state === 'rise') { startTaunt(c); if (c.idx >= 0) S.results[c.idx] = false; changed = true; }
         }
         if (changed) updateHud();
       }
@@ -328,6 +368,11 @@
       const sec = Math.ceil(S.timeLeft);
       if (sec <= 10 && sec !== S.lastTick && sec > 0) { S.lastTick = sec; Sfx.tick(); }
       S.spawnT -= dt;
+      if (!S.bossOut && S.timeLeft <= BOSS_LIFE) {
+        // 2 người: cả Beo lẫn Nhót cùng bay ra
+        if (S.mode === 'versus') S.chickens.push(makeBoss('beo', -1), makeBoss('nhot', 1));
+        else S.chickens.push(makeBoss());
+      }
       if (S.mode === 'time') {
         // 200 con gà rải đều trong thời gian còn lại
         const remaining = TIME_TOTAL - S.spawned;
@@ -453,7 +498,22 @@
   }
 
   // điểm cổ gà
-  function neckOf(c) { return { x: c.x + 4 * c.face, y: c.y - 1 }; }
+  function neckOf(c) { const k = c.size || 1; return { x: c.x + 4 * c.face * k, y: c.y - k }; }
+
+  // vòng trúng cổ: gà thường bị bắt ngay; gà siêu anh hùng / boss phải trúng nhiều lần
+  function ringHits(c, r) {
+    if (c.hp > 1) {
+      c.hp--; c.hurtT = 0.35;
+      r.state = 'drop'; r.ignore = c; r.hit = true;
+      r.vx = (r.x < c.x ? -1 : 1) * rand(40, 70); r.vy = -90;
+      feathers(c, 4);
+      Sfx.bonk();
+      if (c.boss) say(c, pick(['Á!', 'Đau quá!', 'Chưa đâu!', 'Còn ' + c.hp + ' lần nữa!']), 0.7, -54);
+      else say(c, 'Còn ' + c.hp + ' lần!', 0.7, -20);
+      return;
+    }
+    hitChicken(c, r);
+  }
   function catchable(c) { return !c.demo && (c.state === 'fly' || c.state === 'rise' || c.state === 'poop'); }
 
   function updateRings(dt) {
@@ -468,8 +528,9 @@
         if (r.p > 0.6) {
           for (const c of S.chickens) {
             if (!catchable(c)) continue;
+            if (r.ignore === c) continue;
             const n = neckOf(c);
-            if (Math.hypot(n.x - r.x, n.y - r.y) < 9) { hitChicken(c, r); break; }
+            if (Math.hypot(n.x - r.x, n.y - r.y) < 9 * c.size) { ringHits(c, r); break; }
           }
         }
         if (r.state === 'fly' && r.p >= 1) {
@@ -482,22 +543,24 @@
         if (r.vy > 0 && r.y < grassTop) {
           for (const c of S.chickens) {
             if (!catchable(c)) continue;
+            if (r.ignore === c) continue;
             const n = neckOf(c);
-            if (Math.abs(n.x - r.x) < 7 && Math.abs(n.y - r.y) < 5) {
-              hitChicken(c, r);
-              say(c, pick(['Hên quá!', 'Rơi trúng luôn!', 'Ối giời!']), 0.9, -22);
+            if (Math.abs(n.x - r.x) < 7 * c.size && Math.abs(n.y - r.y) < 5 * c.size) {
+              const last = c.hp <= 1;
+              ringHits(c, r);
+              if (last) say(c, pick(['Hên quá!', 'Rơi trúng luôn!', 'Ối giời!']), 0.9, -22);
               break;
             }
           }
         }
       } else if (r.state === 'stuck') {
-        const n = neckOf(r.c);
-        r.x = n.x; r.y = n.y + (r.c.flip ? -2 : 0) + 1;
+        const n = neckOf(r.c), k = r.c.size || 1;
+        r.x = n.x; r.y = n.y + ((r.c.flip ? -2 : 0) + 1) * k;
       }
     }
     for (const r of S.thrown) {
       // vòng rơi hẳn xuống đất mà không trúng con nào → mất combo
-      if (r.state === 'drop' && r.y > H + 20) {
+      if (r.state === 'drop' && r.y > H + 20 && !r.hit) {
         S.players[r.owner].combo = 0;
         if (timed()) updateHud();
       }
@@ -516,12 +579,20 @@
       pl.best = Math.max(pl.best, pl.combo);
       mult = comboMult(pl.combo);
     } else {
-      S.results[c.idx] = true;
+      if (c.idx >= 0) S.results[c.idx] = true;
     }
-    const pts = TYPES[c.type].score * mult;
+    const typeMult = TYPES[c.type].mult || 1;
+    const pts = TYPES[c.type].score * typeMult * mult;
     pl.score += pts;
+    unsay(c.tags); c.tags = null;
+    if (typeMult > 1) S.pops.push({ x: c.x, y: c.y - 20, t: 0, text: 'x' + typeMult, color: '#58f858' });
+    if (c.boss) {
+      say(c, 'Bắt được BOSS ' + TYPES[c.type].name + '!', 1.4, -30);
+      Sfx.win();
+      if (S.mode === 'classic') S.bossCaught = true;   // bắt được boss là qua màn luôn
+    }
     const col = S.mode === 'versus' ? TEAMS[teamOf(r.owner)].css : (c.type === 'golden' ? '#f8d030' : '#ffffff');
-    S.pops.push({ x: c.x, y: c.y - 14, t: 0, text: '+' + pts, color: col });
+    S.pops.push({ x: c.x, y: c.y - 14 * c.size, t: 0, text: '+' + pts, color: col });
     if (mult > 1) {
       S.pops.push({ x: c.x, y: c.y - 7, t: 0, text: 'x' + mult, color: '#f8d030' });
       Sfx.combo(mult);
@@ -531,8 +602,8 @@
       say(c, '+5 giây!', 0.9, -14);
       Sfx.bonus();
     }
-    feathers(c, 10);
-    S.flash = 0.08;
+    feathers(c, c.boss ? 30 : 10);
+    S.flash = c.boss ? 0.2 : 0.08;
     Sfx.catch();
     updateHud();
   }
@@ -551,19 +622,22 @@
   }
   const POOP_SAY = ['Ị nè!', 'Tặng bạn nè!', 'Bộp!', 'Lêu lêu!'];
 
+  const BOSS_TAUNTS = ['Boss đâu dễ bắt!', 'Lêu lêu, hẹn gặp lại!', 'Còn non lắm!'];
   function startTaunt(c) {
     c.state = 'taunt'; c.t = 0; c.escaped = true;
-    c.tauntDur = S.mode === 'classic' ? 1.2 : 0.8;
+    c.tauntDur = c.boss ? 1.6 : S.mode === 'classic' ? 1.2 : 0.8;
   }
 
   function updateChicken(c, dt) {
     c.t += dt;
     c.anim += dt * (c.state === 'caught' ? 16 : 8);
-    const top = 14, bottom = grassTop - 6;
+    if (c.hurtT > 0) c.hurtT -= dt;
+    const k = c.size || 1, ex = 11 * (k - 1);
+    const top = 14 + ex, bottom = grassTop - 6 - ex;
     switch (c.state) {
       case 'rise':
         c.x += c.vx * 0.4 * dt; c.y -= 70 * dt;
-        if (c.y < grassTop - 18) c.state = 'fly';
+        if (c.y < grassTop - 18 - ex) c.state = 'fly';
         if (c.life != null && S.mode === 'time' && S.state === 'play') c.life -= dt;
         break;
       case 'poop':
@@ -579,8 +653,8 @@
         break;
       case 'fly': {
         c.x += c.vx * dt; c.y += c.vy * dt;
-        if (c.x < 12) { c.x = 12; c.vx = Math.abs(c.vx); }
-        if (c.x > W - 12) { c.x = W - 12; c.vx = -Math.abs(c.vx); }
+        if (c.x < 12 * k) { c.x = 12 * k; c.vx = Math.abs(c.vx); }
+        if (c.x > W - 12 * k) { c.x = W - 12 * k; c.vx = -Math.abs(c.vx); }
         if (c.y < top) { c.y = top; c.vy = Math.abs(c.vy); }
         if (c.y > bottom) { c.y = bottom; c.vy = -Math.abs(c.vy); }
         c.turnT -= dt;
@@ -608,7 +682,7 @@
       case 'taunt':
         if (!c.said) {
           c.said = true;
-          say(c, pick(TAUNTS), c.tauntDur, -14);
+          say(c, c.boss ? pick(BOSS_TAUNTS) : pick(TAUNTS), c.tauntDur, -14 * k);
           const now = performance.now();
           if (now - S.lastTaunt > 900) { S.lastTaunt = now; Sfx.taunt(); }
         }
@@ -624,14 +698,25 @@
 
   /* ================= Bong bóng thoại & thông báo (HTML) ================= */
   const bubbles = [];
-  function say(obj, text, dur, dy, onlyView) {
+  // kind 'name': bảng tên đi theo boss cho tới khi boss bị bắt hoặc bay mất
+  function say(obj, text, dur, dy, onlyView, kind) {
+    const out = [];
     for (const v of views) {
       if (onlyView && v !== onlyView) continue;
       const el = document.createElement('div');
-      el.className = 'bubble';
+      el.className = 'bubble' + (kind ? ' ' + kind : '');
       el.textContent = text;
       v.bub.appendChild(el);
-      bubbles.push({ el, obj, v, until: performance.now() + dur * 1000, dy });
+      const b = { el, obj, v, until: performance.now() + dur * 1000, dy, kind };
+      bubbles.push(b); out.push(b);
+    }
+    return out;
+  }
+  function unsay(list) {
+    for (const b of list || []) {
+      b.el.remove();
+      const i = bubbles.indexOf(b);
+      if (i >= 0) bubbles.splice(i, 1);
     }
   }
   function clearBubbles() { while (bubbles.length) bubbles.pop().el.remove(); }
@@ -640,7 +725,8 @@
     const k = SCALE / DPR;
     for (let i = bubbles.length - 1; i >= 0; i--) {
       const b = bubbles[i];
-      if (now > b.until && !b.obj.stay) { b.el.remove(); bubbles.splice(i, 1); continue; }
+      const gone = b.kind === 'name' && !['rise', 'fly', 'poop'].includes(b.obj.state);
+      if ((now > b.until && !b.obj.stay) || gone) { b.el.remove(); bubbles.splice(i, 1); continue; }
       const half = b.el.offsetWidth / 2 + 4;
       const x = clamp(b.obj.x * k, half, b.v.pw - half);
       const y = Math.max((b.obj.y + b.dy) * k, b.el.offsetHeight + 34);
@@ -823,26 +909,47 @@
 
   function drawChicken(c) {
     if (c.state === 'landed' || c.state === 'gone') return;
+    const k = c.size || 1;
+    let img, dy = 0, face = c.face;
     if (c.state === 'taunt') {
       const f = ((c.t * 6) | 0) % 2;
-      ctx.drawImage(Sprites.chicken(c.type, f ? 'taunt2' : 'taunt'), Math.round(c.x - 11), Math.round(c.y - 10 - f));
-      return;
-    }
-    let img;
-    if (c.state === 'caught') img = Sprites.chicken(c.type, ((c.anim | 0) % 2) ? 'panic' : 2);
-    else if (c.state === 'fall') img = Sprites.chicken(c.type, 'panic');
+      img = Sprites.chicken(c.type, f ? 'taunt2' : 'taunt'); dy = 1 - f; face = 1;
+    } else if (c.state === 'caught') img = Sprites.chicken(c.type, ((c.anim | 0) % 2) ? 'panic' : 2);
+    else if (c.state === 'fall' || c.hurtT > 0) img = Sprites.chicken(c.type, 'panic');
     else img = Sprites.chicken(c.type, [0, 1, 2, 1][(c.anim | 0) % 4]);
+    const shake = c.hurtT > 0 ? (((c.hurtT * 40) | 0) % 2 ? 1 : -1) : 0;
     ctx.save();
-    ctx.translate(Math.round(c.x), Math.round(c.y));
-    ctx.scale(c.face, c.flip ? -1 : 1);
+    ctx.translate(Math.round(c.x) + shake, Math.round(c.y) + dy * k);
+    ctx.scale(face * k, c.flip ? -k : k);
     ctx.drawImage(img, -11, -11);
+    if (c.boss) drawCrown(ctx);
     ctx.restore();
+    if (c.maxHp > 1 && ['rise', 'fly', 'poop', 'taunt'].includes(c.state)) drawHp(c);
+  }
+
+  // vương miện của boss (toạ độ trong khung 22x22 của sprite)
+  function drawCrown(g) {
+    const px = Sprites.px, y = -8;
+    px(g, 1, y, '#000', 9, 5);
+    px(g, 2, y + 1, '#f8d030', 7, 3);
+    px(g, 2, y - 1, '#000', 1, 2); px(g, 5, y - 2, '#000', 1, 3); px(g, 8, y - 1, '#000', 1, 2);
+    px(g, 2, y, '#f8d030', 1, 1); px(g, 5, y - 1, '#f8d030', 1, 2); px(g, 8, y, '#f8d030', 1, 1);
+    px(g, 5, y + 2, '#e02010', 1, 1);
+  }
+
+  // thanh máu: số lần còn phải ném trúng
+  function drawHp(c) {
+    const px = Sprites.px, k = c.size || 1;
+    const w = c.maxHp * 4 - 1;
+    const x = Math.round(c.x - w / 2), y = Math.round(c.y - 13 * k - (c.boss ? 8 : 4));
+    px(ctx, x - 1, y - 1, '#000', w + 2, 5);
+    for (let i = 0; i < c.maxHp; i++) px(ctx, x + i * 4, y, i < c.hp ? (c.boss ? '#e02010' : '#58f858') : '#444', 3, 3);
   }
 
   // vẽ vòng pixel; front: chỉ nửa trước (true) / nửa sau (false) / cả vòng (undefined)
   function drawRing(g, r, front) {
     let rx = r.r, ry = r.r * 0.42;
-    if (r.state === 'stuck') { rx = 6; ry = 2.4; }
+    if (r.state === 'stuck') { const k = (r.c && r.c.size) || 1; rx = 6 * k; ry = 2.4 * k; }
     if (r.state === 'drop') rx = Math.max(2, Math.abs(Math.cos(r.spin)) * 9);
     const cols = RING_COL[teamOf(r.owner || 0)];
     const steps = Math.ceil(rx * 8);
@@ -1023,7 +1130,7 @@
       if (S.mode === 'classic') {
         const ri = q('ringIcons');
         ri.innerHTML = '';
-        for (let i = 0; i < 3; i++) {
+        for (let i = 0; i < (S.ringsMax || 3); i++) {
           const d = document.createElement('div');
           d.className = 'ring-ico' + (i >= S.rings ? ' used' : '');
           ri.appendChild(d);
@@ -1186,7 +1293,7 @@
   if (isIOS && !navigator.standalone) $('iosHint').style.display = 'block';
 
   // cho kiểm thử tự động
-  window.__game = { S, KB, get W() { return W; }, get H() { return H; }, get views() { return views; }, neckOf, throwRing, flickOf, startMode, get layout() { return layout; }, setLayout(l) { vsLayout = l; } };
+  window.__game = { S, KB, makeBoss, startBossWave, TYPES, get W() { return W; }, get H() { return H; }, get views() { return views; }, neckOf, throwRing, flickOf, startMode, get layout() { return layout; }, setLayout(l) { vsLayout = l; } };
 
   showMenu();
   requestAnimationFrame(frame);

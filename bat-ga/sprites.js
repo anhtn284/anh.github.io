@@ -16,6 +16,53 @@ const Sprites = (() => {
     hen:     { L: '#f8c088', B: '#d07840', S: '#8c4818', T: '#6c3008', W: '#fcd8a8' },
     rooster: { L: '#ffffff', B: '#e8e8e8', S: '#a8a8a8', T: '#185c34', W: '#c8c8c8' },
     golden:  { L: '#fff4a8', B: '#f8d030', S: '#c88800', T: '#f86800', W: '#fffce0' },
+    // gà mặc trang phục siêu anh hùng
+    cap:     { L: '#3060e0', B: '#3060e0', S: '#e02010', T: '#ffffff', W: '#f0f0f0' },
+    iron:    { L: '#f8c800', B: '#d01818', S: '#8c0c0c', T: '#d01818', W: '#f8c800' },
+    spider:  { L: '#e02010', B: '#e02010', S: '#2038c8', T: '#2038c8', W: '#2038c8' },
+    // boss
+    beo:     { L: '#f8d878', B: '#f0a030', S: '#b86818', T: '#6c3008', W: '#fce0a0' },
+    nhot:    { L: '#fc9060', B: '#e85020', S: '#a02808', T: '#f8c800', W: '#fcb088' },
+  };
+
+  // chi tiết vẽ thêm lên gà nhìn ngang: [x, y, màu]
+  const COSTUME = {
+    cap: [
+      // ngôi sao trắng trên ngực
+      [15, 14, '#fff'], [14, 15, '#fff'], [15, 15, '#fff'], [16, 15, '#fff'], [14, 16, '#fff'], [16, 16, '#fff'],
+      // sọc đỏ trắng ở bụng
+      ...[5, 7, 9, 11, 13, 15].map((x) => [x, 17, '#fff']),
+      // khuôn mặt dưới mũ trùm
+      [15, 9, '#fcd8a8'], [16, 9, '#fcd8a8'], [17, 9, '#fcd8a8'], [18, 9, '#fcd8a8'],
+      // đôi cánh nhỏ trên mũ
+      [13, 6, '#fff'], [14, 6, '#fff'],
+    ],
+    iron: [
+      // mũ giáp đỏ, mặt nạ vàng, mắt phát sáng
+      ...[12, 13, 14, 15, 16, 17, 18].map((x) => [x, 6, '#d01818']),
+      [16, 7, '#a0fcfc'], [17, 7, '#a0fcfc'], [16, 8, '#a0fcfc'], [17, 8, '#a0fcfc'],
+      // lò phản ứng trên ngực
+      [15, 14, '#3cb8c8'], [14, 15, '#3cb8c8'], [15, 15, '#e8ffff'], [16, 15, '#3cb8c8'], [15, 16, '#3cb8c8'],
+    ],
+    spider: [
+      // mắt trắng to viền đen
+      [14, 7, '#000'], [14, 8, '#000'], [15, 7, '#fff'], [16, 7, '#fff'], [17, 7, '#fff'], [15, 8, '#fff'], [16, 8, '#fff'], [17, 8, '#fff'],
+      // mạng nhện trên đầu và thân
+      [13, 6, '#000'], [12, 8, '#000'], [13, 10, '#000'], [16, 10, '#000'],
+      [8, 15, '#000'], [10, 16, '#000'], [12, 15, '#000'], [9, 17, '#000'], [11, 14, '#000'],
+      // hình nhện trên ngực
+      [15, 15, '#000'], [14, 14, '#000'], [16, 14, '#000'], [14, 16, '#000'], [16, 16, '#000'],
+    ],
+    beo: [
+      // đốm beo
+      [7, 15, '#000'], [10, 16, '#000'], [13, 17, '#000'], [9, 14, '#000'], [12, 15, '#000'], [6, 17, '#000'], [15, 16, '#000'],
+      [13, 7, '#6c3008'], [14, 10, '#6c3008'], [12, 9, '#6c3008'],
+    ],
+    nhot: [
+      // chấm sáng như quả nhót
+      [7, 15, '#fce0c0'], [10, 16, '#fce0c0'], [13, 15, '#fce0c0'], [8, 17, '#fce0c0'], [12, 17, '#fce0c0'], [15, 16, '#fce0c0'],
+      [13, 8, '#fce0c0'], [14, 10, '#fce0c0'],
+    ],
   };
 
   // Gà bay, nhìn ngang (quay sang phải). 22 x 22.
@@ -147,6 +194,7 @@ const Sprites = (() => {
       paint(ctx, BODY, pal);
       const wing = frame === 'panic' ? WING_UP : [WING_UP, WING_MID, WING_DOWN][frame];
       paint(ctx, wing, pal);
+      for (const [x, y, col] of COSTUME[type] || []) { ctx.fillStyle = col; ctx.fillRect(x, y, 1, 1); }
       if (frame === 'panic') {
         // xoá mắt cũ, vẽ mắt X
         ctx.fillStyle = pal.L;

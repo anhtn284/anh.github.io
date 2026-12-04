@@ -119,6 +119,11 @@ const Sfx = (() => {
     win() { melody([N.C5, N.E5, N.G5, N.C6, 0, N.A5, N.C6], 0.12, { vol: 0.12 }); },
     plop() { tone(520, 0.08, { type: 'triangle', vol: 0.1, to: 200 }); },
     splat() { noise(0.1, { vol: 0.12, freq: 300, type: 'lowpass' }); },
+    bonk() { tone(1400, 0.05, { vol: 0.12, to: 700 }); noise(0.08, { vol: 0.15, freq: 2500, q: 3 }); },
+    boss() {
+      melody([N.C4, N.C4, N.G4, N.C4, N.C4, N.A4, N.G4, N.C5], 0.11, { type: 'sawtooth', vol: 0.09 });
+      this.cluck(0.95);
+    },
     whiff() { noise(0.12, { vol: 0.1, freq: 400, to: 900, q: 1 }); },
   };
 })();

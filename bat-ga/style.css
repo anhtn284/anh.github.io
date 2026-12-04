@@ -146,6 +146,8 @@ body.vs #midbar { display: block; }
   white-space: nowrap;
   box-shadow: 3px 3px 0 rgba(0,0,0,.35);
 }
+.bubble.name { background: #f8d030; color: #000; font-size: 12px; padding: 2px 7px; border-color: #000; }
+.bubble.name::after { display: none; }
 .bubble::after {
   content: "";
   position: absolute;
@@ -189,6 +191,10 @@ h2.y { color: #f8d878; }
 .types { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; margin-bottom: 12px; }
 .types span { display: flex; align-items: center; gap: 4px; }
 .types b { color: #f8d878; }
+.types.special { font-size: 12px; color: #fce4a0; margin-top: -6px; }
+.types.special { flex-direction: column; align-items: center; }
+.types.special span { display: block; text-align: center; }
+.types.special .icon { width: 24px; height: 24px; display: inline-block; vertical-align: middle; }
 .icon { width: 30px; height: 30px; image-rendering: pixelated; display: block; }
 
 .modes { display: grid; gap: 10px; margin: 4px 0 6px; }
