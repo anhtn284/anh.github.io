@@ -169,10 +169,12 @@
     };
   }
 
+  function loadHi() { try { return +(localStorage.getItem('batga_hi') || 0); } catch (e) { return 0; } }
+
   /* ---------------- Trạng thái game ---------------- */
   const S = {
     state: 'title', // title | intro | play | wavePause | dog | roundEnd | gameover
-    round: 1, score: 0, hi: +(localStorage.getItem('batga_hi') || 0),
+    round: 1, score: 0, hi: loadHi(),
     results: [], next: 0, rings: 3, waveTime: 0,
     chickens: [], thrown: [], parts: [], pops: [], dog: null,
     timer: 0, paused: false, flash: 0, shake: 0,
@@ -272,7 +274,7 @@
   function gameOver(caught) {
     S.state = 'gameover';
     const newHi = S.score > S.hi;
-    if (newHi) { S.hi = S.score; localStorage.setItem('batga_hi', String(S.hi)); }
+    if (newHi) { S.hi = S.score; try { localStorage.setItem('batga_hi', String(S.hi)); } catch (e) { /* bỏ qua */ } }
     S.dog = { x: W / 2, y: grassTop + 30, t: 0, mood: 'laugh', line: 'Ha ha ha! Về tập thêm đi!', said: false, stay: true };
     Sfx.gameOver();
     setTimeout(() => {

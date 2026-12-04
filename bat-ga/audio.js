@@ -3,7 +3,8 @@
 
 const Sfx = (() => {
   let ctx = null, master = null, noiseBuf = null;
-  let muted = localStorage.getItem('batga_muted') === '1';
+  let muted = false;
+  try { muted = localStorage.getItem('batga_muted') === '1'; } catch (e) { /* không có bộ nhớ */ }
 
   // Phải gọi trong một thao tác chạm của người dùng (yêu cầu của iOS)
   function unlock() {
@@ -35,7 +36,7 @@ const Sfx = (() => {
 
   function setMuted(m) {
     muted = m;
-    localStorage.setItem('batga_muted', m ? '1' : '0');
+    try { localStorage.setItem('batga_muted', m ? '1' : '0'); } catch (e) { /* bỏ qua */ }
     if (master) master.gain.value = m ? 0 : 0.5;
   }
 
