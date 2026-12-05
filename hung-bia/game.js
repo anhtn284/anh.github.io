@@ -341,7 +341,7 @@ function render() {
   drawCharacter(c, L.charX, sh - 8, L.charH, { body: G.victim.body, costume: ch.costume, front: ch.front, face: G.face, acc: G.victim.acc, av: G.victim.face ? null : (G.victim.av || DEFAULT_AV), sx, bob });
 
   const bw = Math.min(W * 0.5, 260), bx = 10, by = SAFE_T + 48;
-  const bh = drawBubble(c, ch.cap, bx, by, bw, L.charX - L.charH * 0.12, sh - L.charH * 0.8);
+  const bh = drawBubble(c, ch.cap, bx, by, bw, L.charX - L.charH * 0.07, sh - 8 - L.charH * 0.9);
   c.font = '700 13px -apple-system, sans-serif'; c.textAlign = 'left'; c.textBaseline = 'top';
   c.fillStyle = 'rgba(0,0,0,.55)'; const tag = 'Nạn nhân: ' + (ch.front ? G.victim.name : '???');
   const tw = c.measureText(tag).width; c.beginPath(); c.roundRect(bx, by + bh + 8, tw + 16, 22, 11); c.fill();

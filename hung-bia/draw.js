@@ -5,147 +5,150 @@ const BASE_SKIN = '#f0c08a';
 let SKIN = BASE_SKIN, SKIN_DARK = '#d79f68';
 const HAIR_DOT = '#2b1a0e';
 
+// Tỉ lệ người thật: cao 106 đơn vị ≈ 7 đầu. Mốc dọc cơ thể (y âm là hướng lên):
+const Y = { headC: -98.5, chin: -91, neck: -92, sh: -86, pit: -80, chest: -77, waist: -66, hip: -56, crotch: -52, knee: -29, calf: -21, ankle: -5 };
+const HEAD_SCALE = 7.8 / 13;
+
 const BODIES = {
-  bia: { sw: 14, ww: 19, hw: 13, lw: 6, aw: 5, hair: '#1d140c', label: 'Bụng bia' },
-  que: { sw: 10, ww: 8, hw: 8, lw: 3.4, aw: 3.2, hair: '#1d140c', label: 'Gầy que' },
-  cu:  { sw: 12, ww: 13, hw: 11, lw: 4.4, aw: 4, hair: '#cfcfcf', old: true, label: 'Ông cụ' },
+  // sw: vai, ch: ngực, ww: eo/bụng, hw: hông, th: đùi, kn: gối, cf: bắp chân, an: cổ chân, ua: bắp tay, fa: cẳng tay, nk: cổ
+  bia: { sw: 12.5, ch: 11.5, ww: 14.5, hw: 11.5, th: 5.6, kn: 3.4, cf: 3.9, an: 1.9, ua: 3.6, fa: 3.0, nk: 3.2, belly: true, hair: '#1d140c', label: 'Bụng bia' },
+  que: { sw: 10.5, ch: 8.6, ww: 7.4, hw: 8.2, th: 3.9, kn: 2.5, cf: 2.9, an: 1.5, ua: 2.5, fa: 2.1, nk: 2.4, hair: '#1d140c', label: 'Gầy que' },
+  cu:  { sw: 11, ch: 10, ww: 11, hw: 10, th: 4.6, kn: 3.0, cf: 3.2, an: 1.8, ua: 2.9, fa: 2.5, nk: 2.8, old: true, hair: '#cfcfcf', label: 'Ông cụ' },
 };
 
+// đường cong mượt qua các điểm
+function smoothPath(c, pts) {
+  c.beginPath(); c.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length - 1; i++) {
+    const mx = (pts[i][0] + pts[i + 1][0]) / 2, my = (pts[i][1] + pts[i + 1][1]) / 2;
+    c.quadraticCurveTo(pts[i][0], pts[i][1], mx, my);
+  }
+  const l = pts[pts.length - 1]; c.lineTo(l[0], l[1]); c.closePath();
+}
 function torsoPath(c, B) {
-  c.beginPath();
-  c.moveTo(-B.sw, -75);
-  c.bezierCurveTo(-B.sw - 2, -66, -B.ww, -63, -B.ww, -55);
-  c.bezierCurveTo(-B.ww, -48, -B.hw - 1, -46, -B.hw, -42);
-  c.lineTo(B.hw, -42);
-  c.bezierCurveTo(B.hw + 1, -46, B.ww, -48, B.ww, -55);
-  c.bezierCurveTo(B.ww, -63, B.sw + 2, -66, B.sw, -75);
-  c.quadraticCurveTo(0, -79, -B.sw, -75);
-  c.closePath();
+  const half = s => [
+    [s * B.nk, Y.neck + 2], [s * (B.nk + 3), Y.sh - 0.3], [s * (B.sw - 1.5), Y.sh], [s * B.sw, Y.sh + 3],
+    [s * B.ch, Y.pit], [s * B.ch, Y.chest + 3], [s * B.ww, Y.waist], [s * B.ww * (B.belly ? 0.98 : 1), Y.waist + 5],
+    [s * B.hw, Y.hip], [s * (B.hw - 0.5), Y.crotch],
+  ];
+  const L = half(-1), R = half(1).reverse();
+  smoothPath(c, [[0, Y.neck + 2.5], ...L, [0, Y.crotch + 1], ...R]);
 }
 function torsoBand(c, B, color, y0, y1) {
   c.save(); torsoPath(c, B); c.clip();
   c.fillStyle = color; c.fillRect(-40, y0, 80, y1 - y0);
   c.restore();
 }
-function legX(B) { return Math.max(B.hw * 0.5, B.lw * 0.8); }
+function legX(B) { return B.hw * 0.45; }
+function legPts(B, s, grow = 0) {
+  const kx = s * B.hw * 0.42, ax = s * B.hw * 0.4, g = grow;
+  return [
+    [s * 0.2, Y.hip], [s * (B.hw + g), Y.hip], [s * (B.hw - 0.2 + g), Y.crotch + 6],
+    [kx + s * (B.kn + g), Y.knee], [kx + s * (B.cf + 0.6 + g), Y.calf], [ax + s * (B.an + g), Y.ankle], [ax + s * (B.an + g), -0.5],
+    [ax - s * (B.an + g), -0.5], [ax - s * (B.an + g), Y.ankle], [kx - s * (B.cf * 0.85 + g), Y.calf + 1],
+    [kx - s * (B.kn + g), Y.knee], [s * (B.th * 0.15 - g), Y.crotch + 4], [s * (0.2 - g), Y.crotch],
+  ];
+}
+function legPath(c, B, s, grow = 0) { smoothPath(c, legPts(B, s, grow)); }
 
-function legHair(c, x, y0, y1, w) {
-  c.strokeStyle = HAIR_DOT; c.lineWidth = 0.5; c.lineCap = 'round';
-  let k = 0;
-  for (let y = y0; y < y1; y += 2.2) {
-    const off = ((k * 37) % 7) / 7 - 0.5; k++;
-    const xx = x + off * w * 0.8;
-    c.beginPath(); c.moveTo(xx, y); c.lineTo(xx + (k % 2 ? 1 : -1) * 1.3, y - 1.2); c.stroke();
-  }
-}
-function hairTuft(c, x, y, n = 6, len = 3, dir = 1) {
-  c.strokeStyle = HAIR_DOT; c.lineWidth = 0.6; c.lineCap = 'round';
-  for (let i = 0; i < n; i++) {
-    const a = -Math.PI / 2 + (i / (n - 1) - 0.5) * 2.2;
-    c.beginPath(); c.moveTo(x, y);
-    c.quadraticCurveTo(x + Math.cos(a) * len * 0.6 + dir, y + Math.sin(a) * len * 0.6, x + Math.cos(a) * len, y + Math.sin(a) * len);
-    c.stroke();
-  }
-}
-
-// profile chân: [y, nửa bề rộng (theo lw), lệch ra ngoài]
-const LEG_PROFILE = [[-46, 0.56, 0], [-36, 0.5, 0], [-27, 0.4, 0], [-24, 0.43, 0], [-21, 0.4, 0], [-16, 0.62, 0.12], [-11, 0.5, 0.08], [-6, 0.32, 0], [-2, 0.33, 0]];
-function legPath(c, x, w, s, yTop = -46) {
-  const pts = LEG_PROFILE.filter(p => p[0] >= yTop);
-  c.beginPath();
-  pts.forEach(([y, hw, o], i) => { const xx = x - hw * w + s * o * w; i ? c.lineTo(xx, y) : c.moveTo(xx, y); });
-  for (let i = pts.length - 1; i >= 0; i--) { const [y, hw, o] = pts[i]; c.lineTo(x + hw * w + s * o * w, y); }
-  c.closePath();
-}
-function drawOneLeg(c, B, x, s, yTop = -46) {
-  const w = B.lw * 1.25;
-  c.fillStyle = SKIN; c.strokeStyle = SKIN_DARK; c.lineWidth = 0.5; c.lineJoin = 'round';
-  legPath(c, x, w, s, yTop); c.fill(); c.stroke();
-  // đầu gối gồ
-  if (yTop < -26) { c.beginPath(); c.arc(x, -24, w * 0.28, Math.PI * 0.15, Math.PI * 0.85); c.stroke(); c.beginPath(); c.arc(x, -25.5, w * 0.22, Math.PI * 1.15, Math.PI * 1.85); c.stroke(); }
-  // lông chân xoăn, dày
-  c.save(); legPath(c, x, w + 1.2, s, yTop); c.clip();
-  c.strokeStyle = HAIR_DOT; c.lineWidth = 0.45; c.lineCap = 'round';
-  let k = 0;
-  for (let y = Math.max(yTop, -44) + 1; y < -5; y += 1.5) {
-    for (let j = -1; j <= 1; j++) {
-      k++; const xx = x + j * w * 0.3 + (((k * 37) % 9) / 9 - 0.5) * w * 0.25, d = k % 2 ? 1 : -1;
-      c.beginPath(); c.moveTo(xx, y); c.quadraticCurveTo(xx + d * 1.2, y - 0.6, xx + d * 0.4, y - 1.6); c.stroke();
+function legHairIn(c, B, s, yTop = Y.crotch) {
+  c.save(); legPath(c, B, s, 0.8); c.clip();
+  c.strokeStyle = HAIR_DOT; c.lineWidth = 0.38; c.lineCap = 'round';
+  const kx = s * B.hw * 0.42; let k = 0;
+  for (let y = yTop + 1; y < Y.ankle - 1; y += 2.1) {
+    const w = y < Y.knee ? B.th * 0.8 : B.cf * 0.9;
+    for (let j = -1; j <= 1; j += 2) {
+      k++; const xx = kx + j * w * 0.3 + (((k * 37) % 9) / 9 - 0.5) * w * 0.4, d = k % 2 ? 1 : -1;
+      c.beginPath(); c.moveTo(xx, y); c.quadraticCurveTo(xx + d * 1, y - 0.5, xx + d * 0.3, y - 1.4); c.stroke();
     }
   }
   c.restore();
 }
-function drawLegs(c, B) {
-  const lx = legX(B);
-  for (const s of [-1, 1]) drawOneLeg(c, B, s * lx, s);
+function drawOneLeg(c, B, s) {
+  c.fillStyle = SKIN; c.strokeStyle = SKIN_DARK; c.lineWidth = 0.45; c.lineJoin = 'round';
+  legPath(c, B, s); c.fill(); c.stroke();
+  const kx = s * B.hw * 0.42;
+  c.beginPath(); c.arc(kx, Y.knee + 0.5, B.kn * 0.55, Math.PI * 0.2, Math.PI * 0.8); c.stroke(); // xương bánh chè
+  legHairIn(c, B, s);
 }
-function legHair(c, x, y0, y1, w) { // lông lặt vặt cho chỗ khác
-  c.strokeStyle = HAIR_DOT; c.lineWidth = 0.5; c.lineCap = 'round';
+function drawLegs(c, B) { for (const s of [-1, 1]) drawOneLeg(c, B, s); }
+function fillLegs(c, B, color, yTop = -200, yBot = 10, grow = 0.5) {
+  c.save(); c.beginPath(); c.rect(-40, yTop, 80, yBot - yTop); c.clip();
+  c.fillStyle = color; for (const s of [-1, 1]) { legPath(c, B, s, grow); c.fill(); }
+  c.restore();
+}
+function legHair(c, x, y0, y1, w) {
+  c.strokeStyle = HAIR_DOT; c.lineWidth = 0.4; c.lineCap = 'round';
   let k = 0;
-  for (let y = y0; y < y1; y += 2.2) {
-    const off = ((k * 37) % 7) / 7 - 0.5; k++;
-    const xx = x + off * w * 0.8;
-    c.beginPath(); c.moveTo(xx, y); c.lineTo(xx + (k % 2 ? 1 : -1) * 1.3, y - 1.2); c.stroke();
+  for (let y = y0; y < y1; y += 1.6) { const off = ((k * 37) % 7) / 7 - 0.5; k++; const xx = x + off * w; c.beginPath(); c.moveTo(xx, y); c.lineTo(xx + (k % 2 ? 0.8 : -0.8), y - 1); c.stroke(); }
+}
+function hairTuft(c, x, y, n = 6, len = 3, dir = 1) {
+  c.strokeStyle = HAIR_DOT; c.lineWidth = 0.45; c.lineCap = 'round';
+  for (let i = 0; i < n; i++) {
+    const a = -Math.PI / 2 + (i / (n - 1) - 0.5) * 2.2;
+    c.beginPath(); c.moveTo(x, y);
+    c.quadraticCurveTo(x + Math.cos(a) * len * 0.6 + dir * 0.5, y + Math.sin(a) * len * 0.6, x + Math.cos(a) * len, y + Math.sin(a) * len);
+    c.stroke();
   }
 }
-// bàn chân to bè; với giày cao gót thì ngón chân thò ra ngoài
+// bàn chân đàn ông to bè; giày cao gót thì ngón chân thò ra
 function feet(c, B, color, heel = false) {
-  const lx = legX(B), fw = B.lw * 0.7 + 3.2;
   for (const s of [-1, 1]) {
-    const x = s * lx + s * 2;
+    const x = s * (B.hw * 0.4 + 0.8), fw = 3.6;
     if (heel) {
-      c.fillStyle = SKIN; c.beginPath(); c.ellipse(x, -1.8, fw, 2.4, 0, 0, Math.PI * 2); c.fill();
-      dots(c, '#e8a878', [[x + s * (fw - 1), -2.2], [x + s * (fw - 2.6), -2.6], [x + s * (fw - 4), -2.8]], 0.9);
-      c.fillStyle = color; c.beginPath(); c.ellipse(x - s * 1.5, -1.5, fw * 0.6, 1.8, 0, 0, Math.PI * 2); c.fill();
-      c.fillRect(x - s * (fw * 0.6 + 0.5) - 0.7, -1.5, 1.4, 3.5);
+      c.fillStyle = SKIN; c.beginPath(); c.ellipse(x, -1.3, fw, 1.6, 0, 0, Math.PI * 2); c.fill();
+      dots(c, '#d98e68', [[x + s * (fw - 0.6), -1.6], [x + s * (fw - 1.7), -1.9], [x + s * (fw - 2.7), -2]], 0.55);
+      c.fillStyle = color; c.beginPath(); c.ellipse(x - s * 1, -1.1, fw * 0.62, 1.3, 0, 0, Math.PI * 2); c.fill();
+      c.fillRect(x - s * (fw * 0.62 + 0.3) - 0.5, -1.2, 1, 2.4);
     } else {
-      c.fillStyle = color; c.beginPath(); c.ellipse(x, -1.6, fw, 2.4, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = color; c.beginPath(); c.ellipse(x, -1.3, fw, 1.7, 0, 0, Math.PI * 2); c.fill();
     }
   }
 }
 
-function armPoints(B, pose, side) {
-  const s = side;
-  const S = [s * (B.sw - 1), -73];
-  if (pose === 'up') return [S, [s * (B.sw + 9), -92], [s * 4, -101]];
-  if (pose === 'hip' && side === 1) return [S, [B.ww + 8, -61], [B.ww - 1, -51]];
-  return [S, [s * (B.ww + 2), -61], [s * (B.ww + 1), -47]];
+// ---------- TAY ----------
+function armPoints(B, pose, s) {
+  const S = [s * (B.sw - 2), Y.sh + 2.2], out = Math.max(B.ww, B.ch, B.hw);
+  if (pose === 'up') return [S, [s * (B.sw + 7), Y.headC - 3], [s * 3.2, Y.headC - 6]];
+  if (pose === 'hip' && s === 1) return [S, [B.sw + 8.5, Y.waist - 2], [Math.max(B.ww, B.hw) + 1, Y.hip - 3]];
+  return [S, [s * (out + 2.6), Y.waist + 0.5], [s * (out + 3.6), Y.crotch - 2]];
 }
-function strokePoly(c, pts, w, color) {
-  c.strokeStyle = color; c.lineWidth = w; c.lineCap = 'round'; c.lineJoin = 'round';
-  c.beginPath(); c.moveTo(pts[0][0], pts[0][1]);
-  for (let i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1]);
-  c.stroke();
+function taper(c, a, b, w1, w2, color) {
+  const dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy) || 1, nx = -dy / d, ny = dx / d;
+  c.fillStyle = color; c.beginPath();
+  c.moveTo(a[0] + nx * w1 / 2, a[1] + ny * w1 / 2); c.lineTo(b[0] + nx * w2 / 2, b[1] + ny * w2 / 2);
+  c.lineTo(b[0] - nx * w2 / 2, b[1] - ny * w2 / 2); c.lineTo(a[0] - nx * w1 / 2, a[1] - ny * w1 / 2); c.closePath(); c.fill();
+  c.beginPath(); c.arc(a[0], a[1], w1 / 2, 0, Math.PI * 2); c.arc(b[0], b[1], w2 / 2, 0, Math.PI * 2); c.fill();
 }
-function partialPoly(pts, len) { // len: 0..2 (1 = hết đoạn trên, 2 = cả tay)
-  const out = [pts[0]];
-  if (len <= 0) return out;
-  const seg = Math.min(len, 1);
-  out.push([pts[0][0] + (pts[1][0] - pts[0][0]) * seg, pts[0][1] + (pts[1][1] - pts[0][1]) * seg]);
-  if (len > 1) {
-    const s2 = Math.min(len - 1, 1);
-    out.push([pts[1][0] + (pts[2][0] - pts[1][0]) * s2, pts[1][1] + (pts[2][1] - pts[1][1]) * s2]);
-  }
-  return out;
-}
+function lerpP(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; }
 function drawArms(c, B, cos) {
   const pose = cos.pose || 'down';
-  for (const side of [-1, 1]) {
-    const pts = armPoints(B, pose, side);
-    strokePoly(c, pts, B.aw, SKIN);
-    c.fillStyle = SKIN; c.beginPath(); c.arc(pts[2][0], pts[2][1], B.aw * 0.65, 0, Math.PI * 2); c.fill();
-    if (cos.sleeve && cos.sleeve.len > 0) {
-      strokePoly(c, partialPoly(pts, cos.sleeve.len), B.aw + 1.6, cos.sleeve.color);
-      if (cos.sleeve.cuff) {
-        const p = partialPoly(pts, cos.sleeve.len); const e = p[p.length - 1];
-        c.fillStyle = cos.sleeve.cuff; c.beginPath(); c.arc(e[0], e[1], (B.aw + 1.6) / 2, 0, Math.PI * 2); c.fill();
-      }
+  for (const s of [-1, 1]) {
+    const [S, E, W] = armPoints(B, pose, s);
+    taper(c, S, E, B.ua, B.ua * 0.78, SKIN);
+    taper(c, E, W, B.fa, B.fa * 0.65, SKIN);
+    // bàn tay
+    const ang = Math.atan2(W[1] - E[1], W[0] - E[0]);
+    c.save(); c.translate(W[0], W[1]); c.rotate(ang);
+    c.fillStyle = SKIN; c.strokeStyle = SKIN_DARK; c.lineWidth = 0.35;
+    c.beginPath(); c.ellipse(2.4, 0, 2.8, B.fa * 0.48, 0, 0, Math.PI * 2); c.fill(); c.stroke();
+    c.beginPath(); c.ellipse(1.6, -s * B.fa * 0.45, 1.4, 0.7, -s * 0.6, 0, Math.PI * 2); c.fill(); c.stroke();
+    c.restore();
+    if (pose !== 'up') legHair(c, (E[0] + W[0]) / 2, Math.min(E[1], W[1]) + 1, Math.max(E[1], W[1]) - 1, B.fa * 0.5);
+    const sl = cos.sleeve;
+    if (sl && sl.len > 0) {
+      const w = 1.3;
+      if (sl.len <= 1) { const e = lerpP(S, E, sl.len); taper(c, S, e, B.ua + w, B.ua * (1 - 0.22 * sl.len) + w, sl.color); if (sl.cuff) { c.fillStyle = sl.cuff; c.beginPath(); c.arc(e[0], e[1], (B.ua + w) / 2, 0, Math.PI * 2); c.fill(); } }
+      else { taper(c, S, E, B.ua + w, B.ua * 0.78 + w, sl.color); const e = lerpP(E, W, sl.len - 1); taper(c, E, e, B.fa + w, B.fa * 0.7 + w, sl.color); }
     }
-    if (pose === 'up') hairTuft(c, side * (B.sw - 3), -70, 9, 3.6, side * 0.6); // lông nách
+    if (pose === 'up') hairTuft(c, s * (B.ch - 0.3), Y.pit + 0.5, 9, 2.8, s * 0.5); // lông nách
   }
 }
 
-// ---------- ĐẦU & MẶT ----------
+function withHead(c, fn) {
+  c.save(); c.translate(0, Y.headC); c.scale(HEAD_SCALE * 0.92, HEAD_SCALE); c.translate(0, -HEAD_Y); fn(); c.restore();
+}
+
 const HEAD_Y = -90, HEAD_R = 13;
 function drawHead(c, B, front, face, acc, av) {
   const SK = (av && av.skin) || SKIN;
@@ -156,7 +159,6 @@ function drawHead(c, B, front, face, acc, av) {
     c.fillStyle = (!face && av && av.hairColor) || B.hair; c.beginPath(); c.arc(0, HEAD_Y, HEAD_R, 0, Math.PI * 2); c.fill();
     const bald = B.old || (!face && av && av.hair === 'hoi');
     c.fillStyle = SK; c.beginPath(); c.ellipse(0, HEAD_Y - 7, bald ? 8 : 3.5, bald ? 5 : 2.2, 0, 0, Math.PI * 2); c.fill(); // hói
-    c.fillStyle = SKIN_DARK; c.fillRect(-4, HEAD_Y + 10, 8, 3);
     return;
   }
   c.save(); c.beginPath(); c.arc(0, HEAD_Y, HEAD_R, 0, Math.PI * 2); c.clip();
@@ -198,155 +200,152 @@ function drawAccessory(c, acc) {
 
 // ---------- TRANG PHỤC ----------
 function dots(c, color, pts, r) { c.fillStyle = color; for (const [x, y] of pts) { c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill(); } }
-function chestHair(c) { hairTuft(c, -3, -71, 5, 2.5); hairTuft(c, 3, -71, 5, 2.5); }
+function chestHair(c) { hairTuft(c, -2.5, Y.chest - 3, 6, 2.2); hairTuft(c, 2.5, Y.chest - 3, 6, 2.2); hairTuft(c, 0, Y.chest + 1, 5, 1.8); }
+function skirt(c, B, color, yTop, yBot, flare) {
+  const w0 = Math.max(B.hw, B.ww * 0.95) + 0.6, w1 = w0 + flare;
+  c.fillStyle = color; c.beginPath();
+  c.moveTo(-w0, yTop); c.lineTo(w0, yTop); c.lineTo(w1, yBot); c.quadraticCurveTo(0, yBot + 1.5, -w1, yBot); c.closePath(); c.fill();
+  return w1;
+}
+function bellyDetail(c, B, f) {
+  if (!f) return;
+  c.strokeStyle = SKIN_DARK; c.lineWidth = 0.5;
+  if (B.belly) { c.beginPath(); c.arc(0, Y.waist + 2, 0.8, 0, Math.PI * 2); c.stroke(); c.beginPath(); c.moveTo(-B.ww * 0.7, Y.waist + 7); c.quadraticCurveTo(0, Y.waist + 10, B.ww * 0.7, Y.waist + 7); c.stroke(); }
+  c.beginPath(); c.arc(-B.ch * 0.45, Y.chest + 1, B.ch * 0.3, Math.PI * 0.15, Math.PI * 0.85); c.arc(B.ch * 0.45, Y.chest + 1, B.ch * 0.3, Math.PI * 0.15, Math.PI * 0.85); c.stroke();
+}
 
 const COSTUMES = [
   { id: 'quemua', name: 'Ba lỗ quần đùi hoa', pose: 'down',
     body(c, B, f) {
-      torsoBand(c, B, '#efece0', -80, -43);
-      c.fillStyle = SKIN;
-      c.beginPath(); c.ellipse(-B.sw, -70, 3, 5, 0, 0, Math.PI * 2); c.ellipse(B.sw, -70, 3, 5, 0, 0, Math.PI * 2); c.fill();
-      if (f) { c.beginPath(); c.ellipse(0, -76, 5, 3.5, 0, 0, Math.PI * 2); c.fill(); chestHair(c); }
-      dots(c, SKIN, [[-5, -60], [6, -52], [2, -66]], 1.4); // lỗ thủng
-      c.fillStyle = 'rgba(200,160,40,.35)'; c.beginPath(); c.ellipse(-2, -50, 5, 3, 0.3, 0, Math.PI * 2); c.fill();
-      const lx = legX(B);
-      c.fillStyle = '#c62828';
-      c.fillRect(-B.hw - 0.5, -47, B.hw * 2 + 1, 6);
-      for (const s of [-1, 1]) c.fillRect(s * lx - B.lw * 0.8, -44, B.lw * 1.6, 13);
-      dots(c, '#fff', [[-B.hw + 2, -44], [-lx, -36], [lx, -40], [2, -45], [lx + 1, -33]], 1.2);
-      dots(c, '#ffd23f', [[-B.hw + 2, -44], [-lx, -36], [lx, -40], [2, -45], [lx + 1, -33]], 0.5);
+      c.save(); torsoPath(c, B); c.clip();
+      c.fillStyle = '#efece0'; c.fillRect(-40, Y.pit - 3, 80, Y.hip + 1 - (Y.pit - 3));
+      c.fillRect(-B.ch * 0.55 - 1.2, Y.sh - 4, 2.6, 10); c.fillRect(B.ch * 0.55 - 1.4, Y.sh - 4, 2.6, 10);
+      c.fillRect(-B.ch * 0.55, Y.pit - 6, B.ch * 1.1, 4);
+      c.restore();
+      if (f) { c.fillStyle = SKIN; c.beginPath(); c.ellipse(0, Y.pit - 3, B.ch * 0.35, 2.6, 0, 0, Math.PI); c.fill(); chestHair(c); }
+      dots(c, SKIN, [[-B.ww * 0.3, Y.waist - 3], [B.ww * 0.35, Y.waist + 4], [B.ch * 0.15, Y.chest + 4]], 1.1);
+      c.fillStyle = 'rgba(200,160,40,.35)'; c.beginPath(); c.ellipse(-2, Y.waist + 2, 4, 2.4, 0.3, 0, Math.PI * 2); c.fill();
+      fillLegs(c, B, '#c62828', Y.hip - 3, Y.crotch + 12, 0.7);
+      c.fillStyle = '#c62828'; c.fillRect(-B.hw - 0.5, Y.hip - 3, B.hw * 2 + 1, 7);
+      const fl = [[-B.hw + 2, Y.hip - 1], [-legX(B), Y.crotch + 6], [legX(B), Y.crotch + 3], [2, Y.hip], [legX(B) + 1, Y.crotch + 9], [-legX(B) - 1, Y.crotch + 10]];
+      dots(c, '#fff', fl, 1); dots(c, '#ffd23f', fl, 0.4);
       feet(c, B, '#3b7dd8');
     } },
-  { id: 'maid', name: 'Người hầu', pose: 'down', sleeve: { color: '#222', len: 0.45, cuff: '#fff' },
+  { id: 'maid', name: 'Người hầu', pose: 'down', sleeve: { color: '#222', len: 0.4, cuff: '#fff' },
     body(c, B, f) {
-      torsoBand(c, B, '#222', -80, -43);
-      c.fillStyle = '#222';
-      c.beginPath(); c.moveTo(-B.hw - 1, -47); c.lineTo(-B.hw - 8, -34); c.lineTo(B.hw + 8, -34); c.lineTo(B.hw + 1, -47); c.fill();
-      c.fillStyle = '#fff';
-      for (let x = -B.hw - 8; x < B.hw + 8; x += 3) { c.beginPath(); c.arc(x + 1.5, -34, 1.6, 0, Math.PI); c.fill(); }
+      torsoBand(c, B, '#222', Y.neck, Y.hip);
+      const w1 = skirt(c, B, '#222', Y.hip - 2, Y.crotch + 11, 5);
+      c.fillStyle = '#fff'; for (let x = -w1; x < w1; x += 2.2) { c.beginPath(); c.arc(x + 1.1, Y.crotch + 11.3, 1.2, 0, Math.PI); c.fill(); }
       if (f) {
-        c.beginPath(); c.roundRect(-B.ww * 0.55, -58, B.ww * 1.1, 22, 2); c.fill();
-        c.beginPath(); c.moveTo(-4, -78); c.lineTo(0, -74); c.lineTo(4, -78); c.lineTo(5, -75); c.lineTo(0, -71); c.lineTo(-5, -75); c.fill();
+        c.fillRect(-B.ww * 0.5, Y.waist, B.ww, Y.crotch + 9 - Y.waist);
+        c.fillRect(-3, Y.chest - 2, 6, Y.waist - Y.chest + 2);
+        c.beginPath(); c.moveTo(-3.5, Y.neck + 2); c.lineTo(0, Y.sh + 2.5); c.lineTo(3.5, Y.neck + 2); c.lineTo(4, Y.sh + 0.5); c.lineTo(0, Y.sh + 4.5); c.lineTo(-4, Y.sh + 0.5); c.fill();
       } else {
-        c.beginPath(); c.ellipse(-6, -50, 6, 3.5, -0.3, 0, Math.PI * 2); c.ellipse(6, -50, 6, 3.5, 0.3, 0, Math.PI * 2); c.fill();
-        c.fillRect(-3, -40, 2, 9); c.fillRect(1, -40, 2, 9);
+        c.beginPath(); c.ellipse(-4.5, Y.waist + 1, 4.5, 2.6, -0.3, 0, Math.PI * 2); c.ellipse(4.5, Y.waist + 1, 4.5, 2.6, 0.3, 0, Math.PI * 2); c.fill();
+        c.fillRect(-2.5, Y.waist + 2, 1.6, 9); c.fillRect(0.9, Y.waist + 2, 1.6, 9);
       }
-      const lx = legX(B);
-      c.fillStyle = '#fff'; for (const s of [-1, 1]) c.fillRect(s * lx - B.lw / 2, -7, B.lw, 4);
+      fillLegs(c, B, '#fff', Y.ankle - 3, 0, 0.3);
       feet(c, B, '#111');
     },
-    hat(c) {
-      c.fillStyle = '#fff';
-      for (let a = -2.5; a <= -0.6; a += 0.38) { c.beginPath(); c.arc(Math.cos(a) * 13, HEAD_Y + Math.sin(a) * 13, 2.4, 0, Math.PI * 2); c.fill(); }
-    } },
+    hat(c) { withHead(c, () => { c.fillStyle = '#fff'; for (let a = -2.5; a <= -0.6; a += 0.38) { c.beginPath(); c.arc(Math.cos(a) * 13, HEAD_Y + Math.sin(a) * 13, 2.4, 0, Math.PI * 2); c.fill(); } }); } },
   { id: 'nurse', name: 'Y tá cũn cỡn', pose: 'hip', sleeve: { color: '#fafafa', len: 0.35, cuff: '#ff7eb3' },
     body(c, B, f) {
-      torsoBand(c, B, '#fafafa', -80, -43);
-      c.fillStyle = '#fafafa';
-      c.beginPath(); c.moveTo(-B.hw - 1, -47); c.lineTo(-B.hw - 4, -37); c.lineTo(B.hw + 4, -37); c.lineTo(B.hw + 1, -47); c.fill();
-      c.fillStyle = '#ff7eb3'; c.fillRect(-B.hw - 4, -38, B.hw * 2 + 8, 1.5); c.fillRect(-B.ww, -48, B.ww * 2, 2);
+      torsoBand(c, B, '#fafafa', Y.neck, Y.hip);
+      const w1 = skirt(c, B, '#fafafa', Y.hip - 2, Y.crotch + 6, 2.5);
+      c.fillStyle = '#ff7eb3'; c.fillRect(-w1, Y.crotch + 5.5, w1 * 2, 1.2); c.fillRect(-B.ww - 1, Y.waist + 3, B.ww * 2 + 2, 1.6);
       if (f) {
-        c.fillStyle = '#e53935'; c.fillRect(-8, -68, 6, 2); c.fillRect(-6, -70, 2, 6);
-        dots(c, '#ff7eb3', [[0, -62], [0, -56], [0, -51]], 0.9);
+        c.fillStyle = '#e53935'; c.fillRect(-B.ch * 0.55 - 2, Y.chest - 0.7, 4, 1.4); c.fillRect(-B.ch * 0.55 - 0.7, Y.chest - 2, 1.4, 4);
+        dots(c, '#ff7eb3', [[0, Y.chest - 4], [0, Y.chest + 1], [0, Y.waist - 4], [0, Y.waist + 1]], 0.6);
+        c.fillStyle = '#fff'; c.beginPath(); c.moveTo(-B.nk - 1, Y.neck + 2); c.lineTo(0, Y.sh + 4); c.lineTo(B.nk + 1, Y.neck + 2); c.fill();
+        c.fillStyle = SKIN; c.beginPath(); c.moveTo(-1.6, Y.neck + 2.4); c.lineTo(0, Y.sh + 2.5); c.lineTo(1.6, Y.neck + 2.4); c.fill();
       }
       feet(c, B, '#fff', true);
     },
-    hat(c) {
+    hat(c) { withHead(c, () => {
       c.fillStyle = '#fff';
       c.beginPath(); c.moveTo(-9, HEAD_Y - 10); c.lineTo(-7, HEAD_Y - 18); c.lineTo(7, HEAD_Y - 18); c.lineTo(9, HEAD_Y - 10); c.closePath(); c.fill();
       c.fillStyle = '#e53935'; c.fillRect(-3, HEAD_Y - 15.5, 6, 2); c.fillRect(-1, HEAD_Y - 17.5, 2, 6);
-    } },
+    }); } },
   { id: 'aodai', name: 'Áo dài hở chân', pose: 'down', sleeve: { color: '#ec5c9b', len: 2 },
     body(c, B, f) {
-      torsoBand(c, B, '#ec5c9b', -80, -43);
+      torsoBand(c, B, '#ec5c9b', Y.neck, Y.crotch + 2);
+      const w0 = Math.max(B.hw, B.ww) * 0.7;
       c.fillStyle = '#ec5c9b';
-      c.beginPath(); c.moveTo(-B.hw * 0.7, -46); c.lineTo(B.hw * 0.7, -46);
-      c.quadraticCurveTo(B.hw + 6, -28, B.hw + 14, -12); c.lineTo(B.hw + 7, -9);
-      c.quadraticCurveTo(B.hw - 2, -26, -B.hw * 0.3, -46); c.closePath(); c.fill();
-      dots(c, '#ffe066', [[-6, -62], [5, -55], [-2, -50], [B.hw + 6, -20], [B.hw + 2, -30]], 1.3);
-      c.fillStyle = '#c2185b'; c.fillRect(-4, -80, 8, 3);
+      c.beginPath(); c.moveTo(-w0, Y.hip - 2); c.lineTo(w0, Y.hip - 2);
+      c.quadraticCurveTo(B.hw + 6, Y.knee, B.hw + 16, Y.calf + 6); c.lineTo(B.hw + 10, Y.calf + 9);
+      c.quadraticCurveTo(B.hw, Y.knee + 4, -w0 * 0.3, Y.hip - 2); c.closePath(); c.fill();
+      dots(c, '#ffe066', [[-B.ch * 0.4, Y.chest], [B.ww * 0.3, Y.waist], [-2, Y.waist + 6], [B.hw + 7, Y.knee + 6], [B.hw + 2, Y.knee - 6]], 1);
+      c.fillStyle = '#c2185b'; c.fillRect(-B.nk - 0.3, Y.neck - 0.5, B.nk * 2 + 0.6, 3);
       feet(c, B, '#8d5524');
     },
-    hat(c) {
+    hat(c) { withHead(c, () => {
       c.fillStyle = '#e9d8a6';
       c.beginPath(); c.moveTo(-24, HEAD_Y - 6); c.lineTo(0, HEAD_Y - 27); c.lineTo(24, HEAD_Y - 6); c.closePath(); c.fill();
       c.strokeStyle = '#c9b27c'; c.lineWidth = 0.6;
       for (let i = 1; i < 4; i++) { const y = HEAD_Y - 6 - i * 5, w = 24 * (1 - i * 5 / 21); c.beginPath(); c.moveTo(-w, y); c.lineTo(w, y); c.stroke(); }
-    } },
+    }); } },
   { id: 'haiday', name: '2 dây hở nách', pose: 'up',
     body(c, B, f) {
-      torsoBand(c, B, '#e01e37', -70, -45);
-      c.strokeStyle = '#e01e37'; c.lineWidth = 0.9;
-      c.beginPath(); c.moveTo(-B.sw * 0.55, -70); c.lineTo(-B.sw * 0.6, -77); c.moveTo(B.sw * 0.55, -70); c.lineTo(B.sw * 0.6, -77); c.stroke();
+      torsoBand(c, B, '#e01e37', Y.chest - 3, Y.hip);
+      c.strokeStyle = '#e01e37'; c.lineWidth = 0.7;
+      c.beginPath(); c.moveTo(-B.ch * 0.5, Y.chest - 2.5); c.lineTo(-B.ch * 0.55, Y.sh + 0.5); c.moveTo(B.ch * 0.5, Y.chest - 2.5); c.lineTo(B.ch * 0.55, Y.sh + 0.5); c.stroke();
       if (f) chestHair(c);
-      c.fillStyle = '#111'; c.beginPath(); c.moveTo(-B.hw - 1, -47); c.lineTo(-B.hw - 2, -37); c.lineTo(B.hw + 2, -37); c.lineTo(B.hw + 1, -47); c.fill();
+      skirt(c, B, '#111', Y.hip - 2, Y.crotch + 6, 1.2);
       feet(c, B, '#e01e37', true);
     },
-    hat(c) {
-      dots(c, '#ff3d7f', [[-10, HEAD_Y - 9], [-13, HEAD_Y - 6], [-8, HEAD_Y - 5], [-12, HEAD_Y - 11]], 2.2);
-      dots(c, '#ffd23f', [[-10.5, HEAD_Y - 8]], 1.2);
-    } },
+    hat(c) { withHead(c, () => { dots(c, '#ff3d7f', [[-10, HEAD_Y - 9], [-13, HEAD_Y - 6], [-8, HEAD_Y - 5], [-12, HEAD_Y - 11]], 2.2); dots(c, '#ffd23f', [[-10.5, HEAD_Y - 8]], 1.2); }); } },
   { id: 'dahoi', name: 'Dạ hội xẻ tà', pose: 'hip',
     body(c, B, f) {
-      torsoBand(c, B, '#d4a017', -71, -43);
-      c.fillStyle = '#d4a017';
-      c.beginPath(); c.moveTo(-B.hw - 1, -46); c.lineTo(-B.hw - 6, -2); c.lineTo(B.hw + 6, -2); c.lineTo(B.hw + 1, -46); c.fill();
+      torsoBand(c, B, '#d4a017', Y.chest - 3, Y.hip);
+      skirt(c, B, '#d4a017', Y.hip - 2, -1, 5);
       const lx = legX(B);
-      c.save(); c.beginPath(); c.moveTo(lx - B.lw * 1.2, -2); c.lineTo(lx - 1, -36); c.lineTo(lx + B.lw * 1.4, -2); c.clip();
-      drawOneLeg(c, B, lx, 1); c.restore();
-      for (let i = 0; i < 26; i++) dots(c, 'rgba(255,255,255,.7)', [[((i * 53) % 30) - 15, -70 + ((i * 29) % 66)]], 0.5);
+      c.save(); c.beginPath(); c.moveTo(lx - B.cf - 3, 0); c.lineTo(lx + 0.5, Y.knee - 8); c.lineTo(lx + B.cf + 5, 0); c.clip();
+      drawOneLeg(c, B, 1); c.restore();
+      for (let i = 0; i < 40; i++) dots(c, 'rgba(255,255,255,.7)', [[((i * 53) % 28) - 14, Y.chest + ((i * 29) % 75)]], 0.35);
       if (f) chestHair(c);
       feet(c, B, '#f5c518', true);
     },
     after(c, B) {
       c.fillStyle = '#ff6fb0';
-      for (let i = 0; i <= 14; i++) {
-        const t = i / 14, x = -B.sw - 2 + t * (B.sw * 2 + 4), y = -74 + Math.sin(t * Math.PI) * 5;
-        c.beginPath(); c.arc(x, y, 2.6, 0, Math.PI * 2); c.fill();
-      }
-      for (let i = 0; i < 8; i++) { c.beginPath(); c.arc(-B.sw - 3 - (i % 2), -72 + i * 3.5, 2.4, 0, Math.PI * 2); c.fill(); }
+      for (let i = 0; i <= 16; i++) { const t = i / 16, x = -B.sw - 1 + t * (B.sw * 2 + 2), y = Y.sh + 1 + Math.sin(t * Math.PI) * 4; c.beginPath(); c.arc(x, y, 1.9, 0, Math.PI * 2); c.fill(); }
+      for (let i = 0; i < 10; i++) { c.beginPath(); c.arc(-B.sw - 2 - (i % 2) * 0.8, Y.sh + 2 + i * 3, 1.8, 0, Math.PI * 2); c.fill(); }
     },
-    hat(c) {
+    hat(c) { withHead(c, () => {
       c.fillStyle = '#f5c518';
       c.beginPath(); c.moveTo(-8, HEAD_Y - 11); c.lineTo(-6, HEAD_Y - 17); c.lineTo(-3, HEAD_Y - 13); c.lineTo(0, HEAD_Y - 19);
       c.lineTo(3, HEAD_Y - 13); c.lineTo(6, HEAD_Y - 17); c.lineTo(8, HEAD_Y - 11); c.closePath(); c.fill();
       dots(c, '#e53935', [[0, HEAD_Y - 14]], 1.2);
-    } },
+    }); } },
   { id: 'dino', name: 'Khủng long bơm hơi', pose: 'down', sleeve: { color: '#43a047', len: 2 },
-    behind(c, B) {
-      c.fillStyle = '#43a047'; c.beginPath(); c.moveTo(B.hw, -30); c.quadraticCurveTo(B.hw + 18, -18, B.hw + 26, -6); c.lineTo(B.hw, -14); c.fill();
-    },
+    behind(c, B) { c.fillStyle = '#43a047'; c.beginPath(); c.moveTo(B.hw, Y.crotch); c.quadraticCurveTo(B.hw + 16, Y.knee + 6, B.hw + 24, -3); c.lineTo(B.hw - 1, Y.knee); c.fill(); },
     body(c, B, f) {
-      const lx = legX(B);
-      c.fillStyle = '#43a047';
-      for (const s of [-1, 1]) { c.beginPath(); c.roundRect(s * lx - B.lw / 2 - 2, -30, B.lw + 4, 30, 3); c.fill(); }
-      c.beginPath(); c.ellipse(0, -52, B.ww + 7, 30, 0, 0, Math.PI * 2); c.fill();
-      if (f) { c.fillStyle = '#c5e1a5'; c.beginPath(); c.ellipse(0, -48, B.ww * 0.7 + 3, 20, 0, 0, Math.PI * 2); c.fill(); }
-      else { c.fillStyle = '#2e7d32'; for (let y = -76; y < -26; y += 7) { c.beginPath(); c.moveTo(-3, y); c.lineTo(0, y - 5); c.lineTo(3, y); c.fill(); } }
-      c.fillStyle = '#fff'; for (const s of [-1, 1]) for (let k = -1; k <= 1; k++) { c.beginPath(); c.moveTo(s * lx + k * 2 - 1, 0); c.lineTo(s * lx + k * 2, -2.5); c.lineTo(s * lx + k * 2 + 1, 0); c.fill(); }
+      fillLegs(c, B, '#43a047', -200, 10, 1.3);
+      const rx = Math.max(B.ww, B.sw, B.hw) + 4;
+      c.fillStyle = '#43a047'; c.beginPath(); c.ellipse(0, Y.waist + 1, rx, 22, 0, 0, Math.PI * 2); c.fill();
+      if (f) { c.fillStyle = '#c5e1a5'; c.beginPath(); c.ellipse(0, Y.waist + 3, rx * 0.62, 16, 0, 0, Math.PI * 2); c.fill(); }
+      else { c.fillStyle = '#2e7d32'; for (let y = Y.sh; y < Y.crotch; y += 5.5) { c.beginPath(); c.moveTo(-2.4, y); c.lineTo(0, y - 4); c.lineTo(2.4, y); c.fill(); } }
+      c.fillStyle = '#fff';
+      for (const s of [-1, 1]) for (let k = -1; k <= 1; k++) { const x = s * (B.hw * 0.4 + 0.8) + k * 1.6; c.beginPath(); c.moveTo(x - 0.7, 0); c.lineTo(x, -2); c.lineTo(x + 0.7, 0); c.fill(); }
     },
-    hat(c, B, f) {
-      c.strokeStyle = '#43a047'; c.lineWidth = 5;
-      c.beginPath(); c.arc(0, HEAD_Y, HEAD_R + 2, 0, Math.PI * 2); c.stroke();
+    hat(c, B, f) { withHead(c, () => {
+      c.strokeStyle = '#43a047'; c.lineWidth = 5; c.beginPath(); c.arc(0, HEAD_Y, HEAD_R + 2, 0, Math.PI * 2); c.stroke();
       if (!f) { c.fillStyle = '#43a047'; c.beginPath(); c.arc(0, HEAD_Y, HEAD_R + 2, 0, Math.PI * 2); c.fill(); }
       c.fillStyle = '#2e7d32';
       for (let a = -2.6; a <= -0.5; a += 0.42) { const x = Math.cos(a) * 16, y = HEAD_Y + Math.sin(a) * 16; c.beginPath(); c.moveTo(x - 2.5, y + 1); c.lineTo(x + Math.cos(a) * 5, y + Math.sin(a) * 5); c.lineTo(x + 2.5, y + 1); c.fill(); }
       if (f) { c.fillStyle = '#fff'; for (let x = -10; x <= 10; x += 4) { c.beginPath(); c.moveTo(x - 1.6, HEAD_Y - 13); c.lineTo(x, HEAD_Y - 9.5); c.lineTo(x + 1.6, HEAD_Y - 13); c.fill(); } }
-    } },
+    }); } },
   { id: 'hero', name: 'Siêu nhân sịp đỏ', pose: 'hip', sleeve: { color: '#1e4fd8', len: 2 },
     behind(c, B, f) { if (f) heroCape(c, B); },
     body(c, B, f) {
-      const lx = legX(B);
-      c.fillStyle = '#1e4fd8';
-      for (const s of [-1, 1]) { c.beginPath(); c.roundRect(s * lx - B.lw / 2 - 0.5, -46, B.lw + 1, 44, B.lw / 2); c.fill(); }
-      torsoBand(c, B, '#1e4fd8', -80, -42);
+      fillLegs(c, B, '#1e4fd8', -200, 10, 0.4);
+      torsoBand(c, B, '#1e4fd8', -200, 10);
       c.fillStyle = '#e53935';
-      c.beginPath(); c.moveTo(-B.hw - 1, -47); c.lineTo(B.hw + 1, -47); c.lineTo(B.hw - 1, -40); c.lineTo(3, -36); c.lineTo(-3, -36); c.lineTo(-B.hw + 1, -40); c.fill();
-      for (const s of [-1, 1]) c.fillRect(s * lx - B.lw / 2 - 1, -14, B.lw + 2, 12);
-      c.fillStyle = '#ffd23f'; c.fillRect(-B.hw - 1, -49, B.hw * 2 + 2, 2.5);
+      c.beginPath(); c.moveTo(-B.hw - 0.6, Y.hip - 3); c.lineTo(B.hw + 0.6, Y.hip - 3); c.lineTo(B.hw, Y.crotch + 3); c.lineTo(2, Y.crotch + 5); c.lineTo(-2, Y.crotch + 5); c.lineTo(-B.hw, Y.crotch + 3); c.fill();
+      fillLegs(c, B, '#e53935', Y.calf + 6, 0, 0.8);
+      c.fillStyle = '#ffd23f'; c.fillRect(-B.hw - 0.8, Y.hip - 4.5, B.hw * 2 + 1.6, 2);
       if (f) {
-        c.beginPath(); c.arc(0, -64, 6, 0, Math.PI * 2); c.fill();
-        c.fillStyle = '#e53935'; c.font = 'bold 9px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('B', 0, -63.5);
+        c.beginPath(); c.arc(0, Y.chest, 4.2, 0, Math.PI * 2); c.fill();
+        c.fillStyle = '#e53935'; c.font = 'bold 6px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('B', 0, Y.chest + 0.3);
       }
       feet(c, B, '#e53935');
     },
@@ -354,29 +353,31 @@ const COSTUMES = [
 ];
 function heroCape(c, B) {
   c.fillStyle = '#c62828';
-  c.beginPath(); c.moveTo(-B.sw, -76); c.lineTo(B.sw, -76); c.quadraticCurveTo(B.sw + 12, -40, B.sw + 10, -4);
-  c.quadraticCurveTo(0, -8, -B.sw - 10, -4); c.quadraticCurveTo(-B.sw - 12, -40, -B.sw, -76); c.fill();
+  c.beginPath(); c.moveTo(-B.sw, Y.sh); c.lineTo(B.sw, Y.sh); c.quadraticCurveTo(B.sw + 11, Y.hip, B.sw + 9, -3);
+  c.quadraticCurveTo(0, -6, -B.sw - 9, -3); c.quadraticCurveTo(-B.sw - 11, Y.hip, -B.sw, Y.sh); c.fill();
 }
 
 function drawCharacter(c, cx, footY, height, o) {
   const B = BODIES[o.body] || BODIES.bia, cos = COSTUMES[o.costume] || COSTUMES[0], f = o.front;
   const s = height / 106;
-  SKIN = (o.av && o.av.skin) || BASE_SKIN; SKIN_DARK = shade(SKIN, -0.12);
+  SKIN = (o.av && o.av.skin) || BASE_SKIN; SKIN_DARK = shade(SKIN, -0.14);
   c.save(); c.translate(cx, footY); c.scale(s * (o.sx ?? 1), s);
   if (o.bob) c.translate(0, o.bob);
-  c.fillStyle = 'rgba(0,0,0,.3)'; c.beginPath(); c.ellipse(0, 0, 22, 3, 0, 0, Math.PI * 2); c.fill();
+  c.fillStyle = 'rgba(0,0,0,.3)'; c.beginPath(); c.ellipse(0, 0, 20, 2.5, 0, 0, Math.PI * 2); c.fill();
   cos.behind?.(c, B, f);
   drawLegs(c, B);
-  c.fillStyle = SKIN; torsoPath(c, B); c.fill();
-  if (f && B === BODIES.bia) { c.strokeStyle = SKIN_DARK; c.lineWidth = 0.8; c.beginPath(); c.arc(0, -50, 1.2, 0, Math.PI * 2); c.stroke(); }
+  // cổ
+  c.fillStyle = SKIN; c.fillRect(-B.nk, Y.neck - 1.5, B.nk * 2, 6);
+  c.fillStyle = SKIN; c.strokeStyle = SKIN_DARK; c.lineWidth = 0.45; torsoPath(c, B); c.fill(); c.stroke();
+  bellyDetail(c, B, f);
   cos.body(c, B, f);
   drawArms(c, B, cos);
-  if (B.old) { c.strokeStyle = '#6d4c2f'; c.lineWidth = 1.8; const h = armPoints(B, cos.pose, -1)[2]; c.beginPath(); c.moveTo(h[0], h[1]); c.lineTo(h[0] - 2, 0); c.stroke(); }
+  if (B.old) { c.strokeStyle = '#6d4c2f'; c.lineWidth = 1.4; const h = armPoints(B, cos.pose, -1)[2]; c.beginPath(); c.moveTo(h[0] - 1.5, h[1] - 1); c.lineTo(h[0] - 3, 0); c.stroke(); }
   cos.after?.(c, B, f);
-  drawHead(c, B, f, o.face, o.acc, o.av);
+  withHead(c, () => drawHead(c, B, f, o.face, o.acc, o.av));
   cos.hat?.(c, B, f);
   c.restore();
-  SKIN = BASE_SKIN; SKIN_DARK = shade(SKIN, -0.12);
+  SKIN = BASE_SKIN; SKIN_DARK = shade(SKIN, -0.14);
 }
 
 // ---------- BIA ----------
