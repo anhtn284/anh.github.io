@@ -1,0 +1,10 @@
+{
+  "name": "Hứng Bia Công Ty",
+  "short_name": "Hứng Bia",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#1a0d05",
+  "theme_color": "#2a1608",
+  "icons": [{ "src": "icon-180.png", "sizes": "180x180", "type": "image/png" }]
+}
