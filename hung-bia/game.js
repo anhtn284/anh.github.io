@@ -104,13 +104,14 @@ function processFace() {
   if (!draftRaw) { draftFace = null; draftImg = null; drawDraft(); return; }
   const c = document.createElement('canvas'); c.width = c.height = draftRaw.width;
   c.getContext('2d').drawImage(draftRaw, 0, 0);
-  if ($('fStyle').value === 'cartoon') caricature(c);
+  const st = $('fStyle').value;
+  if (st !== 'photo') caricature(c, st === 'cartoon');
   draftFace = c.toDataURL('image/jpeg', 0.85);
   draftImg = new Image(); draftImg.onload = drawDraft; draftImg.src = draftFace;
 }
 $('addBtn').onclick = () => {
   $('addForm').classList.remove('hidden'); $('addBtn').classList.add('hidden');
-  $('fName').value = ''; $('fFile').value = ''; $('fStyle').value = 'cartoon';
+  $('fName').value = ''; $('fFile').value = ''; $('fStyle').value = 'distort';
   draftRaw = null; draftFace = null; draftImg = null; drawDraft();
 };
 $('cancelBtn').onclick = () => { $('addForm').classList.add('hidden'); $('addBtn').classList.remove('hidden'); };
@@ -250,7 +251,7 @@ function finishSwap() {
   const ch = G.ch, m = ch.next;
   ch.costume = m.costume; ch.front = m.front; ch.cap = m.cap; if (m.hostel) ch.hostel = true;
   if (!ch.bodyT) ch.strain = m.strain || 0;
-  if (ch.reveal) { Sound.cymbal(); G.banner = { text: ch.anime ? 'LỘ MẶT: EM XINH QUÁ! 😍' : 'LỘ MẶT: ' + G.victim.name.toUpperCase() + '!', t: 0 }; }
+  if (ch.reveal) { Sound.cymbal(); G.banner = { text: 'LỘ MẶT: ' + G.victim.name.toUpperCase() + '!', t: 0 }; }
   else if (m.hostel) { Sound.cymbal(); G.banner = { text: '+500 ĐIỂM!', t: 0 }; }
   else G.banner = { text: 'ĐỔI ĐỒ: ' + COSTUMES[m.costume].name, t: 0 };
 }
@@ -394,7 +395,7 @@ function drawStage(c) {
   const headY = L.charFoot - L.charH * 0.9;
   const bh = drawBubble(c, ch.cap, bx, by, bw, L.charX - L.charH * 0.06, headY);
   c.font = '700 12px -apple-system, sans-serif'; c.textAlign = 'left'; c.textBaseline = 'top';
-  const tag = ch.anime ? 'Em là ai? Đoán xem 😘' : 'Nạn nhân: ' + G.victim.name, tw = c.measureText(tag).width;
+  const tag = 'Nạn nhân: ' + (ch.front ? G.victim.name : '???'), tw = c.measureText(tag).width;
   c.fillStyle = 'rgba(0,0,0,.6)'; c.beginPath(); c.roundRect(bx, by + bh + 6, tw + 16, 20, 10); c.fill();
   c.fillStyle = '#ffe27a'; c.fillText(tag, bx + 8, by + bh + 10);
   const next = MILESTONES[G.mi + 1];

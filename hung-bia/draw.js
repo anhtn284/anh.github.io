@@ -8,7 +8,7 @@ let SMOOTH = false; // chế độ 'filter anime': da mịn, không lông
 
 // Tỉ lệ người thật: cao 106 đơn vị ≈ 7 đầu. Mốc dọc cơ thể (y âm là hướng lên):
 const Y = { headC: -98.5, chin: -91, neck: -92, sh: -86, pit: -80, chest: -77, waist: -66, hip: -56, crotch: -52, knee: -29, calf: -21, ankle: -5 };
-const HEAD_SCALE = 8.6 / 13; // đầu to hơn thật một chút cho dễ nhận mặt
+const HEAD_SCALE = 7.8 / 13; // tỉ lệ ~7 đầu
 
 const BODIES = {
   // sw: vai, ch: ngực, ww: eo/bụng, hw: hông, th: đùi, kn: gối, cf: bắp chân, an: cổ chân, ua: bắp tay, fa: cẳng tay, nk: cổ
@@ -414,7 +414,7 @@ function drawCharacter(c, cx, footY, height, o) {
   const B = o.B || BODIES[o.body] || BODIES.bia, cos = COSTUMES[o.costume] || COSTUMES[0], f = o.front;
   const s = height / 106;
   SMOOTH = !!o.anime;
-  SKIN = o.anime ? '#ffe4d6' : (o.av && o.av.skin) || BASE_SKIN; SKIN_DARK = shade(SKIN, -0.14);
+  SKIN = (o.av && o.av.skin) || BASE_SKIN; SKIN_DARK = shade(SKIN, -0.14);
   c.save(); c.translate(cx, footY); c.scale(s * (o.sx ?? 1), s);
   if (o.bob) c.translate(0, o.bob);
   c.fillStyle = 'rgba(0,0,0,.3)'; c.beginPath(); c.ellipse(0, 0, 20, 2.5, 0, 0, Math.PI * 2); c.fill();
@@ -436,7 +436,7 @@ function drawCharacter(c, cx, footY, height, o) {
   cos.after?.(c, B, f);
   if (o.anime) {
     if (!f) animeHairBack(c);
-    withHead(c, () => drawAnimeHead(c, f, o.t || 0));
+    withHead(c, () => { if (f) { drawHead(c, B, true, o.face, o.acc, o.av); animeWig(c); } else drawAnimeHead(c, false, 0); });
     if (f) animeSideLocks(c);
   } else withHead(c, () => drawHead(c, B, f, o.face, o.acc, o.av));
   cos.hat?.(c, B, f);
@@ -669,7 +669,7 @@ function drawAvatarFace(c, av) {
 
 // ---------- BIẾN ẢNH THÀNH BIẾM HOẠ ----------
 // phóng to giữa mặt (mũi/mắt) + giảm màu + viền đen kiểu tranh
-function caricature(src) {
+function caricature(src, cartoon = true) {
   const S = src.width, sctx = src.getContext('2d');
   const inp = sctx.getImageData(0, 0, S, S).data;
   const warped = new Uint8ClampedArray(inp.length);
@@ -677,9 +677,12 @@ function caricature(src) {
   for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
     const dx = x - cx, dy = y - cy, d = Math.hypot(dx, dy), r = d / R;
     let sx = x, sy = y;
-    if (r < 1 && d > 0) { const nr = Math.pow(r, 1.45) * R; sx = cx + dx / d * nr; sy = cy + dy / d * nr; }
+    if (r < 1 && d > 0) { const nr = Math.pow(r, cartoon ? 1.45 : 1.7) * R; sx = cx + dx / d * nr; sy = cy + dy / d * nr; }
     const si = (Math.min(S - 1, Math.max(0, Math.round(sy))) * S + Math.min(S - 1, Math.max(0, Math.round(sx)))) * 4, di = (y * S + x) * 4;
     warped[di] = inp[si]; warped[di + 1] = inp[si + 1]; warped[di + 2] = inp[si + 2]; warped[di + 3] = 255;
+  }
+  if (!cartoon) { // chỉ biến dạng: giữ ảnh thật, phồng mũi/mắt
+    const im = sctx.createImageData(S, S); im.data.set(warped); sctx.putImageData(im, 0, 0); return src;
   }
   const blur = (a) => { // box blur 2 lần
     let cur = a;
@@ -907,4 +910,20 @@ function animeClips(c, y, dir) {
   c.beginPath(); c.moveTo(-1.6, -1.6); c.lineTo(1.6, 1.6); c.moveTo(1.6, -1.6); c.lineTo(-1.6, 1.6); c.stroke();
   c.fillStyle = '#9fd3ff'; c.fillRect(2.5, 1.5, 4, 1.2);
   c.restore();
+}
+
+// tóc giả anime đội lên mặt thật: tai mèo, mái thưa (không che mắt), kẹp tóc
+function animeWig(c) {
+  const y = HEAD_Y;
+  for (const s of [-1, 1]) {
+    c.fillStyle = AH.hair; c.beginPath(); c.moveTo(s * 5, y - 11); c.lineTo(s * 14, y - 24); c.lineTo(s * 13, y - 6); c.closePath(); c.fill();
+    c.fillStyle = '#f7b6c6'; c.beginPath(); c.moveTo(s * 7.5, y - 11); c.lineTo(s * 12.8, y - 20); c.lineTo(s * 12, y - 9); c.closePath(); c.fill();
+  }
+  c.fillStyle = hairGrad(c, y - 16, y - 4);
+  c.beginPath(); c.moveTo(-14.5, y + 2); c.quadraticCurveTo(-15.5, y - 15.5, 0, y - 15.5); c.quadraticCurveTo(15.5, y - 15.5, 14.5, y + 2);
+  const pts = [[12.5, y - 4], [10.5, y - 9.5], [8, y - 6], [5.5, y - 10.5], [3, y - 7], [0.5, y - 11], [-2.5, y - 7], [-5, y - 10.5], [-7.5, y - 6], [-10, y - 9.5], [-12.5, y - 3]];
+  for (const [px, py] of pts) c.lineTo(px, py);
+  c.closePath(); c.fill();
+  c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 0.7; c.beginPath(); c.arc(0, y - 4, 11, -2.5, -0.65); c.stroke();
+  animeClips(c, y, 1);
 }
