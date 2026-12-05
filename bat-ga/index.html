@@ -89,11 +89,24 @@
     </div>
   </div>
 
+  <!-- Nhắc người dùng iPhone cách chơi không bị thoát -->
+  <div id="iosTip" class="overlay hidden">
+    <div class="panel">
+      <h2 class="y">CHƠI KHÔNG BỊ THOÁT</h2>
+      <p class="how tip">Safari trên iPhone không cho trang web chặn thao tác vuốt từ mép dưới (thoát ra / thu nhỏ trình duyệt).<br><br>
+      <b>1.</b> Hãy bắt đầu cú hất từ <b>giữa màn hình</b>, đừng chạm sát mép dưới.<br>
+      <b>2.</b> Bấm <b>Chia sẻ → Thêm vào MH chính</b>, mở game từ biểu tượng con gà để chơi toàn màn hình.<br>
+      <b>3.</b> Chặn hẳn: <b>Cài đặt → Trợ năng → Truy cập được hướng dẫn</b> → bật. Vào game, bấm <b>3 lần nút sườn</b> → Bắt đầu. Thoát: bấm 3 lần nút sườn lại.</p>
+      <button id="iosTipOk" class="big">ĐÃ HIỂU, CHƠI!</button>
+    </div>
+  </div>
+
   <!-- Tạm dừng -->
   <div id="paused" class="overlay hidden">
     <div class="panel small">
       <div>TẠM DỪNG</div>
       <button id="resumeBtn" class="big">CHƠI TIẾP</button><br>
+      <button id="restartBtn" class="big alt">CHƠI LẠI TỪ ĐẦU</button><br>
       <button id="quitBtn" class="link">Về menu</button>
     </div>
   </div>

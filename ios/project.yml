@@ -1,0 +1,32 @@
+# Dự án Xcode được tạo bằng XcodeGen:  cd ios && xcodegen generate
+# Trước khi tạo, chép trò chơi vào ios/game (xem .github/workflows/ios.yml).
+name: BatGa
+options:
+  bundleIdPrefix: io.github.anhtn284
+  deploymentTarget:
+    iOS: "15.0"
+targets:
+  BatGa:
+    type: application
+    platform: iOS
+    sources:
+      - path: BatGa
+      - path: game
+        type: folder          # chép nguyên thư mục game vào app
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.anhtn284.batga
+        PRODUCT_NAME: BatGa
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SWIFT_VERSION: "5.0"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: "Bắt Gà"
+        INFOPLIST_KEY_UIRequiresFullScreen: YES
+        INFOPLIST_KEY_UIStatusBarHidden: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+        INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO

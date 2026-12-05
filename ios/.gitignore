@@ -1,0 +1,5 @@
+game/
+build/
+Payload/
+*.ipa
+BatGa.xcodeproj/

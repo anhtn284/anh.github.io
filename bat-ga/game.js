@@ -754,6 +754,21 @@
     Sfx.whiff();
   }
 
+  /* ================= Toàn màn hình ================= */
+  const de = document.documentElement;
+  const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const isApp = /BatGaApp/.test(navigator.userAgent);   // chạy trong app iOS đóng gói
+  const fsSupported = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+  const standalone = isApp || navigator.standalone || matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
+  const fsOn = () => document.fullscreenElement || document.webkitFullscreenElement;
+  function goFullscreen() {
+    if (!fsSupported) return;
+    try {
+      const r = (de.requestFullscreen || de.webkitRequestFullscreen).call(de, { navigationUI: 'hide' });
+      if (r && r.catch) r.catch(() => {});
+    } catch (e) { /* trình duyệt không cho */ }
+  }
+
   /* ================= Điều khiển: hất tay (chuột / cảm ứng) ================= */
   function viewAt(sx, sy) {
     return views.find((v) => sx >= v.x && sx < v.x + v.w && sy >= v.y && sy < v.y + v.h);
@@ -1191,7 +1206,7 @@
   }
 
   /* ================= Menu, kết quả, tạm dừng ================= */
-  const overlays = ['title', 'vsSetup', 'gameover', 'paused'];
+  const overlays = ['title', 'vsSetup', 'gameover', 'paused', 'iosTip'];
   function showOnly(id) { for (const o of overlays) $(o).classList.toggle('hidden', o !== id); }
 
   function showMenu() {
@@ -1222,6 +1237,10 @@
 
   function startMode(mode) {
     Sfx.unlock();
+    // điện thoại / máy tính bảng: tự vào toàn màn hình để vuốt tay không làm thoát trình duyệt
+    if (isTouch && !standalone && !fsOn()) goFullscreen();
+    // iPhone (Safari không cho web toàn màn hình): nhắc cách chống thoát một lần
+    if (needIosTip()) { pendingMode = mode; store.set('batga_tip', 1); showOnly('iosTip'); return; }
     if (document.activeElement) document.activeElement.blur();
     showOnly(null);
     clearTimeout(resultsTimer);
@@ -1237,6 +1256,9 @@
 
   // chọn bố cục 2 người: tự đoán theo thiết bị
   const isTouch = (navigator.maxTouchPoints || 0) > 0 && window.matchMedia('(pointer: coarse)').matches;
+  let pendingMode = null;
+  const needIosTip = () => isIOS && !standalone && !fsSupported && !store.num('batga_tip');
+  $('iosTipOk').addEventListener('click', () => { const m = pendingMode; pendingMode = null; if (m) startMode(m); else showMenu(); });
   let vsLayout = isTouch ? 'opposite' : 'side';
   const CTRL_TEXT = {
     opposite: 'Đặt máy nằm giữa hai người. Mỗi người chạm, giữ và hất vòng trên nửa màn hình của mình.\nHai nửa cùng hiện một đàn gà chung (nhìn từ hai phía): ai tròng cổ trước thì được con đó. Vòng của bạn bay từ dưới lên, vòng của đối thủ bay từ trên xuống.',
@@ -1272,19 +1294,11 @@
 
   // nút toàn màn hình (máy tính, iPad, Android; iPhone dùng "Thêm vào MH chính")
   const fsBtn = $('fsBtn');
-  const de = document.documentElement;
-  const fsOn = () => document.fullscreenElement || document.webkitFullscreenElement;
-  const standalone = navigator.standalone || matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
-  if ((document.fullscreenEnabled || document.webkitFullscreenEnabled) && !standalone) fsBtn.classList.remove('hidden');
+  if (fsSupported && !standalone) fsBtn.classList.remove('hidden');
   fsBtn.addEventListener('click', () => {
     Sfx.unlock();
-    try {
-      if (fsOn()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
-      else {
-        const r = (de.requestFullscreen || de.webkitRequestFullscreen).call(de, { navigationUI: 'hide' });
-        if (r && r.catch) r.catch(() => {});
-      }
-    } catch (e) { /* trình duyệt không cho */ }
+    if (fsOn()) { try { (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch (e) { /* bỏ qua */ } }
+    else goFullscreen();
   });
   const renderFs = () => { fsBtn.textContent = fsOn() ? '⛶ THOÁT' : '⛶ TOÀN MH'; setTimeout(resize, 100); };
   document.addEventListener('fullscreenchange', renderFs);
@@ -1311,6 +1325,11 @@
   $('pauseBtn2').addEventListener('click', pause);
   $('resumeBtn').addEventListener('click', resume);
   $('quitBtn').addEventListener('click', showMenu);
+  // chơi lại chế độ hiện tại từ đầu
+  $('restartBtn').addEventListener('click', () => {
+    S.paused = false; Sfx.resume(); last = performance.now();
+    startMode(S.mode);
+  });
   document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
   window.addEventListener('pagehide', pause);
 
@@ -1329,8 +1348,7 @@
     cv.width = 22; cv.height = 22;
     cv.getContext('2d').drawImage(Sprites.chicken(cv.dataset.type, 1), 0, 0);
   });
-  const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  if (isIOS && !navigator.standalone) $('iosHint').style.display = 'block';
+  if (isIOS && !standalone) $('iosHint').style.display = 'block';
   if (/Windows/.test(navigator.userAgent) && /^https?:$/.test(location.protocol) && location.hostname !== '127.0.0.1' && window.top === window) $('dlWin').style.display = 'block';
 
   // cho kiểm thử tự động

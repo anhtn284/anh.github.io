@@ -1,0 +1,50 @@
+# Dựng app iOS "Ném Vòng Bắt Gà" thành file .ipa (chưa ký) trên máy macOS của GitHub.
+# Tải file ở mục Actions → lần chạy → Artifacts → BatGa-ipa.
+name: Dựng app iOS
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "bat-ga/**"
+      - "ios/**"
+      - ".github/workflows/ios.yml"
+
+jobs:
+  ipa:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Chép trò chơi vào dự án iOS
+        run: |
+          mkdir -p ios/game
+          cp bat-ga/index.html bat-ga/style.css bat-ga/manifest.json bat-ga/*.png ios/game/
+          for f in sprites scene audio game; do cp "bat-ga/$f.js" ios/game/; done
+
+      - name: Tạo dự án Xcode
+        run: |
+          brew install xcodegen
+          cd ios && xcodegen generate
+
+      - name: Dựng app (không ký)
+        run: |
+          cd ios
+          xcodebuild -project BatGa.xcodeproj -scheme BatGa -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Đóng gói .ipa
+        run: |
+          cd ios
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/BatGa.app Payload/
+          zip -qr BatGa-unsigned.ipa Payload
+          ls -la BatGa-unsigned.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BatGa-ipa
+          path: ios/BatGa-unsigned.ipa

@@ -253,6 +253,8 @@ button.big {
   cursor: pointer;
   touch-action: manipulation;
 }
+button.big.alt { background: #2068c8; font-size: 18px; }
+.how.tip { text-align: left; font-size: 14px; }
 button.link {
   font: inherit;
   font-size: 15px;
