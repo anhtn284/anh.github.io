@@ -35,6 +35,7 @@ const Sound = (() => {
     full() { [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, 0.12, 'square', 0.1, i * 0.08)); },
     drumroll() { for (let i = 0; i < 14; i++) noise(0.05, 0.12, i * 0.045, 400); },
     cymbal() { noise(0.9, 0.25, 0, 5000); tone(196, 0.4, 'square', 0.12); tone(262, 0.4, 'square', 0.1, 0.05); },
+    pop() { noise(0.25, 0.4, 0, 300); tone(160, 0.35, 'sawtooth', 0.18, 0, -110); tone(900, 0.12, 'square', 0.08, 0.05, 600); },
     over() { [392, 330, 262, 196].forEach((f, i) => tone(f, 0.25, 'square', 0.12, i * 0.2)); },
   };
 })();

@@ -6,15 +6,21 @@ let W = 0, H = 0, DPR = 1, SAFE_T = 0, SAFE_B = 0;
 
 // ---------- MỐC ĐIỂM: đổi cosplay & quay mặt ----------
 const MILESTONES = [
-  { at: 0,   costume: 0, front: false, cap: 'Hứng bia đi anh ơi, em đang thay đồ... 🙈' },
-  { at: 100, costume: 1, front: false, cap: 'Dạ chủ nhân muốn uống thêm không ạ?' },
-  { at: 200, costume: 2, front: true,  cap: 'Em y tá chuyên trị... say xỉn! 💉' },
-  { at: 300, costume: 3, front: false, cap: 'Gió thổi bay tà áo dài... lộ chân lông lá 🍃' },
-  { at: 400, costume: 4, front: true,  cap: 'Nóng quá anh ơi 🥵' },
-  { at: 500, costume: 5, front: true,  cap: 'Anh mà thắng thì dẫn em đi đâu cũng được', hostel: true },
-  { at: 600, costume: 6, front: true,  cap: 'Grào! Em là khủng long nhỏ dễ thương 🦖' },
-  { at: 700, costume: 7, front: true,  cap: 'Siêu nhân sịp đỏ đến giải cứu bia!' },
+  { at: 0,   costume: 0, front: false, strain: 0.05, cap: 'Hứng bia đi anh ơi, em đang thay đồ... 🙈' },
+  { at: 100, costume: 1, front: false, strain: 0.15, cap: 'Dạ chủ nhân muốn uống thêm không ạ? (hóp bụng...)' },
+  { at: 200, costume: 2, front: true,  strain: 0.3,  cap: 'Em y tá chuyên trị... say xỉn! 💉' },
+  { at: 300, costume: 3, front: false, strain: 0.45, cap: 'Eo con kiến đây anh... (gen chật quá 😣)' },
+  { at: 400, costume: 4, front: true,  strain: 0.65, cap: 'Nóng quá anh ơi 🥵 (khuy sắp bung rồi...)' },
+  { at: 500, costume: 5, front: true,  strain: 0.85, cap: 'Anh mà thắng thì dẫn em đi đâu cũng được', hostel: true },
+  { at: 600, costume: 5, front: true,  burst: true },
+  { at: 700, costume: 6, front: true,  cap: 'Grào! Em là khủng long nhỏ dễ thương 🦖' },
+  { at: 800, costume: 7, front: true,  cap: 'Siêu nhân sịp đỏ đến giải cứu bia!' },
 ];
+const BURST_CAPS = {
+  bia: 'Hàng thật giá thật: 5 năm nhậu không nghỉ 🍺',
+  que: 'Hàng thật giá thật: toàn xương với lông 🦴',
+  cu:  'Hàng thật giá thật: 70 tuổi vẫn nhậu đều 👴',
+};
 const CRATE_SLOTS = 20, MAX_LIVES = 3;
 
 // ---------- NẠN NHÂN (đồng nghiệp) ----------
@@ -126,7 +132,7 @@ $('saveBtn').onclick = () => {
   saveVictims(); renderVictims(); $('cancelBtn').onclick();
 };
 
-// ---------- KÍCH THƯỚC ----------
+// ---------- KÍCH THƯỚC & BỐ CỤC ----------
 function measureSafe() {
   const p = document.createElement('div');
   p.style.cssText = 'position:fixed;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);visibility:hidden';
@@ -140,17 +146,30 @@ function resize() {
   W = window.innerWidth; H = window.innerHeight;
   cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
   measureSafe();
-  const stageH = Math.round(Math.min(H * 0.4, W * 0.95));
-  const crateW = Math.max(110, Math.min(W * 0.32, 210)), crateH = crateW * 0.36;
-  const crateY = H - SAFE_B - crateH - 12;
+  const pad = 14, landscape = W > H * 1.05;
+  let frame, board;
+  if (landscape) {
+    const top = SAFE_T + pad, bot = H - SAFE_B - pad, fw = Math.min(W * 0.32, (bot - top) * 0.6);
+    frame = { x: W - pad - fw, y: top, w: fw, h: bot - top };
+    board = { x: pad, y: top, w: frame.x - pad * 2 - 6, h: bot - top };
+  } else {
+    frame = { x: pad, y: SAFE_T + pad, w: W - pad * 2, h: Math.round(Math.min(H * 0.37, W * 0.95)) };
+    const by = frame.y + frame.h + 18;
+    board = { x: pad, y: by, w: W - pad * 2, h: H - SAFE_B - pad - by };
+  }
+  const tall = frame.w / frame.h < 0.8;
+  const crateW = Math.max(100, Math.min(board.w * 0.3, 200)), crateH = crateW * 0.36;
+  const crateY = board.y + board.h - crateH - 12;
+  const charH = tall ? frame.h * 0.66 : frame.h - 14;
   L = {
-    stageH, crateW, crateH, crateY, groundY: crateY + crateH,
-    bottleH: Math.max(46, Math.min(W * 0.14, 84)),
-    charX: W > 700 ? W * 0.62 : W * 0.7,
-    charH: stageH - SAFE_T - 54,
+    frame, board, tall, crateW, crateH, crateY, groundY: crateY + crateH,
+    bottleH: Math.max(40, Math.min(board.w * 0.13, board.h * 0.12, 80)),
+    charX: tall ? frame.x + frame.w / 2 : frame.x + frame.w * 0.72,
+    charFoot: frame.y + frame.h - 6, charH,
   };
-  if (G) { G.crate.x = Math.min(Math.max(G.crate.x, crateW / 2), W - crateW / 2); G.crate.tx = G.crate.x; }
+  if (G) { G.crate.x = clampCrate(G.crate.x); G.crate.tx = G.crate.x; }
 }
+function clampCrate(x) { return Math.min(Math.max(x, L.board.x + L.crateW / 2), L.board.x + L.board.w - L.crateW / 2); }
 window.addEventListener('resize', resize);
 
 // ---------- TRẠNG THÁI GAME ----------
@@ -162,8 +181,10 @@ function newGame() {
     score: 0, bottles: 0, lives: MAX_LIVES, slots: [],
     items: [], parts: [], floats: [],
     spawnT: 1.0, slowT: 0, shake: 0, time: 0,
-    crate: { x: W / 2, tx: W / 2, kv: 0 },
-    mi: 0, ch: { costume: 0, front: false, turn: -1, next: null, cap: MILESTONES[0].cap, hostel: false },
+    crate: { x: L.board.x + L.board.w / 2, tx: L.board.x + L.board.w / 2, kv: 0 },
+    mi: 0,
+    ch: { costume: 0, front: false, turn: -1, next: null, cap: MILESTONES[0].cap, hostel: false,
+          strain: MILESTONES[0].strain, burst: null, bodyT: 0 },
     banner: null,
   };
   updateHud();
@@ -173,8 +194,7 @@ function rnd(a, b) { return a + Math.random() * (b - a); }
 function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
 
 function spawn() {
-  const s = G.score;
-  const r = Math.random();
+  const s = G.score, r = Math.random(), bd = L.board;
   let kind;
   if (s < 40) kind = r < 0.08 ? 'panty' : 'beer';
   else if (r < 0.05) kind = 'gold';
@@ -184,18 +204,16 @@ function spawn() {
   else if (r < 0.26 && s > 150) kind = 'boss';
   else kind = 'beer';
   const size = kind === 'beer' || kind === 'gold' || kind === 'panty' ? L.bottleH : L.bottleH * 0.8;
-  const m = size * 0.5 + 6;
-  const speed = (H - L.stageH) * (0.42 + Math.min(s, 800) * 0.0007) * rnd(0.9, 1.12);
+  const m = size * 0.5 + 10;
+  const speed = bd.h * (0.42 + Math.min(s, 900) * 0.00065) * rnd(0.9, 1.12);
   G.items.push({
     kind, brand: kind === 'gold' ? 'gold' : pick(BRAND_KEYS),
-    x: rnd(m, W - m), y: L.stageH - size * 0.3, vy: speed, size,
+    x: rnd(bd.x + m, bd.x + bd.w - m), y: bd.y - size * 0.3, vy: speed, size,
     rot: rnd(-0.25, 0.25), vr: rnd(-0.5, 0.5),
   });
 }
 
-function addFloat(text, x, y, color = '#ffe27a', size = 22) {
-  G.floats.push({ text, x, y, color, size, t: 0 });
-}
+function addFloat(text, x, y, color = '#ffe27a', size = 22) { G.floats.push({ text, x, y, color, size, t: 0 }); }
 function addScore(n) {
   G.score = Math.max(0, G.score + n);
   while (G.mi + 1 < MILESTONES.length && G.score >= MILESTONES[G.mi + 1].at) {
@@ -207,14 +225,20 @@ function addSlots(brand, n) {
   for (let i = 0; i < n; i++) G.slots.push(brand);
   G.bottles += n;
   if (G.slots.length >= CRATE_SLOTS) {
-    G.slots = [];
-    Sound.full();
+    G.slots = []; Sound.full();
     addFloat('ĐỦ KÉT! +50', G.crate.x, L.crateY - 60, '#69f0ae', 28);
     addScore(50);
   }
 }
+const BURST_IDX = MILESTONES.findIndex(x => x.burst);
 function startTurn(m) {
   const ch = G.ch;
+  if (!m.burst && G.mi > BURST_IDX && !ch.burst && !ch.bodyT) { ch.bodyT = 1; ch.strain = 0; } // lỡ nhảy qua mốc nổ gen
+  if (m.burst) { // nổ gen: không quay người, trống dồn rồi PỰC!
+    ch.burst = { t: 0, popped: false, m }; Sound.drumroll();
+    ch.cap = 'Ư... ư... không thở được... 😣';
+    return;
+  }
   const reveal = m.front && !ch.front;
   ch.next = m; ch.turn = 0; ch.turnDur = reveal ? 1.4 : 0.9; ch.reveal = reveal;
   if (reveal) Sound.drumroll(); else Sound.bonus();
@@ -222,10 +246,20 @@ function startTurn(m) {
 function finishSwap() {
   const ch = G.ch, m = ch.next;
   ch.costume = m.costume; ch.front = m.front; ch.cap = m.cap; if (m.hostel) ch.hostel = true;
-  const cosName = COSTUMES[m.costume].name;
+  if (!ch.bodyT) ch.strain = m.strain || 0;
   if (ch.reveal) { Sound.cymbal(); G.banner = { text: 'LỘ MẶT: ' + G.victim.name.toUpperCase() + '!', t: 0 }; }
   else if (m.hostel) { Sound.cymbal(); G.banner = { text: '+500 ĐIỂM!', t: 0 }; }
-  else G.banner = { text: 'ĐỔI ĐỒ: ' + cosName, t: 0 };
+  else G.banner = { text: 'ĐỔI ĐỒ: ' + COSTUMES[m.costume].name, t: 0 };
+}
+function waistPos() { return [L.charX, L.charFoot + Y.waist * (L.charH / 106)]; }
+function popGen() {
+  const ch = G.ch, [wx, wy] = waistPos();
+  ch.burst.popped = true; ch.strain = 0; ch.front = true;
+  ch.cap = BURST_CAPS[G.victim.body] || BURST_CAPS.bia;
+  Sound.pop(); G.shake = 0.8;
+  G.banner = { text: 'PỰC! NỔ GEN! 💥', t: 0 };
+  for (let i = 0; i < 9; i++) G.parts.push({ btn: true, x: wx + rnd(-4, 4), y: wy + rnd(-6, 6), vx: rnd(-420, 420), vy: rnd(-520, -120), r: rnd(4, 6), rot: 0, life: 3, free: true });
+  for (let i = 0; i < 10; i++) G.parts.push({ x: wx, y: wy, vx: rnd(-300, 300), vy: rnd(-380, -60), r: rnd(3, 6), c: '#e8cfa8', life: rnd(1, 1.8), rot: rnd(0, 6), free: true });
 }
 
 function catchItem(it) {
@@ -240,8 +274,7 @@ function catchItem(it) {
   }
 }
 function breakItem(it) {
-  const isBottle = it.kind === 'beer' || it.kind === 'gold' || it.kind === 'panty';
-  if (!isBottle) return;
+  if (!(it.kind === 'beer' || it.kind === 'gold' || it.kind === 'panty')) return;
   Sound.crash(); G.shake = 0.3;
   const glass = (BRANDS[it.brand] || BRANDS.heliken).glass;
   for (let i = 0; i < 14; i++) G.parts.push({ x: it.x, y: L.groundY - 4, vx: rnd(-160, 160), vy: rnd(-320, -80), r: rnd(2, 5), c: i % 3 ? glass : '#fffbe6', life: rnd(0.6, 1.1), rot: rnd(0, 6) });
@@ -255,13 +288,11 @@ function update(dt) {
   const slow = G.slowT > 0 ? 0.5 : 1;
   G.slowT = Math.max(0, G.slowT - dt); G.shake = Math.max(0, G.shake - dt);
 
-  // két bia
   const c = G.crate;
   if (c.kv) c.tx += c.kv * W * 1.3 * dt;
-  c.tx = Math.min(Math.max(c.tx, L.crateW / 2), W - L.crateW / 2);
+  c.tx = clampCrate(c.tx);
   c.x += (c.tx - c.x) * Math.min(1, dt * 20);
 
-  // sinh vật phẩm
   G.spawnT -= dt * slow;
   if (G.spawnT <= 0) {
     spawn();
@@ -281,8 +312,9 @@ function update(dt) {
   }
 
   for (let i = G.parts.length - 1; i >= 0; i--) {
-    const p = G.parts[i]; p.life -= dt; p.vy += 900 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += dt * 8;
-    if (p.y > L.groundY) { p.y = L.groundY; p.vy *= -0.3; p.vx *= 0.6; }
+    const p = G.parts[i]; p.life -= dt; p.vy += 900 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += dt * (p.btn ? 14 : 8);
+    const floor = p.free ? H + 20 : L.groundY;
+    if (p.y > floor) { p.y = floor; p.vy *= -0.3; p.vx *= 0.6; }
     if (p.life <= 0) G.parts.splice(i, 1);
   }
   for (let i = G.floats.length - 1; i >= 0; i--) { G.floats[i].t += dt; if (G.floats[i].t > 1.1) G.floats.splice(i, 1); }
@@ -293,6 +325,13 @@ function update(dt) {
     ch.turn += dt;
     if (before && ch.turn >= ch.turnDur / 2) finishSwap();
     if (ch.turn >= ch.turnDur) ch.turn = -1;
+  }
+  if (ch.burst) {
+    const b = ch.burst; b.t += dt;
+    if (!b.popped) ch.strain = Math.min(1.4, ch.strain + dt * 0.6);
+    if (b.t >= 1.1 && !b.popped) popGen();
+    if (b.popped) ch.bodyT = Math.min(1, (b.t - 1.1) / 1.0);
+    if (b.t > 2.3) { ch.bodyT = 1; ch.burst = null; }
   }
   if (G.banner) { G.banner.t += dt; if (G.banner.t > 2.2) G.banner = null; }
 }
@@ -307,64 +346,72 @@ function wrapText(c, text, maxW) {
   if (line) lines.push(line); return lines;
 }
 function drawBubble(c, text, x, y, w, tailX, tailY) {
-  const fs = Math.max(13, Math.min(18, w * 0.085));
+  const fs = Math.max(12, Math.min(17, w * 0.08));
   c.font = `800 ${fs}px -apple-system, sans-serif`;
-  const lines = wrapText(c, text, w - 20), lh = fs * 1.25, h = lines.length * lh + 18;
+  const lines = wrapText(c, text, w - 20), lh = fs * 1.25, h = lines.length * lh + 16;
   c.fillStyle = '#fff'; c.strokeStyle = '#3a1a05'; c.lineWidth = 2.5;
   c.beginPath(); c.roundRect(x, y, w, h, 14); c.fill(); c.stroke();
-  c.beginPath(); c.moveTo(x + w - 18, y + h - 2); c.lineTo(tailX, tailY); c.lineTo(x + w - 38, y + h - 2); c.closePath(); c.fill(); c.stroke();
-  c.fillStyle = '#fff'; c.fillRect(x + w - 37, y + h - 4, 18, 4);
+  const ax = Math.min(Math.max(tailX, x + 30), x + w - 12);
+  c.beginPath(); c.moveTo(ax - 18, y + h - 2); c.lineTo(tailX, tailY); c.lineTo(ax - 4, y + h - 2); c.closePath(); c.fill(); c.stroke();
+  c.fillStyle = '#fff'; c.fillRect(ax - 17, y + h - 4, 12, 4);
   c.fillStyle = '#3a1a05'; c.textAlign = 'left'; c.textBaseline = 'top';
-  lines.forEach((l, i) => c.fillText(l, x + 10, y + 9 + i * lh));
+  lines.forEach((l, i) => c.fillText(l, x + 10, y + 8 + i * lh));
   return h;
+}
+function elastic(t) { return t >= 1 ? 1 : 1 - Math.exp(-6 * t) * Math.cos(t * Math.PI * 2.5); }
+
+function drawStage(c) {
+  const f = L.frame, ch = G.ch;
+  drawFrame(c, f);
+  c.save(); c.beginPath(); c.roundRect(f.x, f.y, f.w, f.h, 22); c.clip();
+  drawBar(c, f.x, f.y, f.w, f.h, G.time, true);
+  const bw = L.tall ? f.w - 20 : Math.min(f.w * 0.5, 260), bx = f.x + 10, by = f.y + (L.tall ? 12 : 44);
+  if (ch.hostel) {
+    const sw = L.tall ? f.w * 0.8 : Math.min(f.w * 0.48, 250);
+    drawHostel(c, L.charX, f.y + 20, L.tall ? f.w * 1.4 : f.w, f.h - 20, G.time, f.x + 10, f.y + f.h - sw * 0.32 - (L.tall ? f.h * 0.45 : 30), sw);
+  }
+  let sx = 1;
+  if (ch.turn >= 0) sx = Math.max(0.04, Math.abs(Math.cos(Math.PI * ch.turn / ch.turnDur)));
+  const real = BODIES[G.victim.body] || BODIES.bia;
+  const B = ch.bodyT > 0 ? mixBody(BODIES.slim, real, elastic(ch.bodyT)) : BODIES.slim;
+  const shakeX = ch.burst && !ch.burst.popped ? Math.sin(G.time * 60) * ch.burst.t * 2 : 0;
+  drawCharacter(c, L.charX + shakeX, L.charFoot, L.charH, {
+    B, costume: ch.costume, front: ch.front, face: G.face, acc: G.victim.acc,
+    av: G.victim.face ? null : (G.victim.av || DEFAULT_AV), sx, bob: Math.sin(G.time * 3) * 0.6,
+    strain: ch.strain, t: G.time, bellyOut: ch.costume === 5 ? Math.min(1, ch.bodyT * 1.2) : 0,
+  });
+  const headY = L.charFoot - L.charH * 0.9;
+  const bh = drawBubble(c, ch.cap, bx, by, bw, L.charX - L.charH * 0.06, headY);
+  c.font = '700 12px -apple-system, sans-serif'; c.textAlign = 'left'; c.textBaseline = 'top';
+  const tag = 'Nạn nhân: ' + (ch.front ? G.victim.name : '???'), tw = c.measureText(tag).width;
+  c.fillStyle = 'rgba(0,0,0,.6)'; c.beginPath(); c.roundRect(bx, by + bh + 6, tw + 16, 20, 10); c.fill();
+  c.fillStyle = '#ffe27a'; c.fillText(tag, bx + 8, by + bh + 10);
+  const next = MILESTONES[G.mi + 1];
+  if (next && !L.tall) {
+    c.fillStyle = 'rgba(255,255,255,.8)'; c.font = '600 11px -apple-system, sans-serif';
+    c.fillText(`Mốc tiếp: ${next.at} điểm${next.front && !ch.front ? ' (quay mặt!)' : ''}${next.burst ? ' (???)' : ''}`, bx + 2, by + bh + 32);
+  }
+  c.restore();
 }
 
 function render() {
   const c = ctx;
   c.setTransform(DPR, 0, 0, DPR, 0, 0);
-  c.clearRect(0, 0, W, H);
-  if (!G) { drawBar(c, 0, 0, W, H, T); return; }
+  c.fillStyle = '#04301f'; c.fillRect(0, 0, W, H);
+  if (!G) return;
   const shk = G.shake > 0 ? (Math.random() - 0.5) * 12 * G.shake : 0;
   c.save(); c.translate(shk, 0);
 
-  // --- sân khấu ---
-  const sh = L.stageH;
-  const ch = G.ch;
-  drawBar(c, 0, 0, W, sh, G.time, ch.hostel);
-  if (ch.hostel) {
-    const sw = Math.min(W * 0.5, 250);
-    drawHostel(c, L.charX, SAFE_T + 30, W, sh - SAFE_T - 30, G.time, 12, sh - sw * 0.32 - 34, sw);
-  }
-  let sx = 1;
-  if (ch.turn >= 0) sx = Math.max(0.04, Math.abs(Math.cos(Math.PI * ch.turn / ch.turnDur)));
-  const bob = Math.sin(G.time * 3) * 0.8;
-  drawCharacter(c, L.charX, sh - 8, L.charH, { body: G.victim.body, costume: ch.costume, front: ch.front, face: G.face, acc: G.victim.acc, av: G.victim.face ? null : (G.victim.av || DEFAULT_AV), sx, bob });
+  drawStage(c);
 
-  const bw = Math.min(W * 0.5, 260), bx = 10, by = SAFE_T + 48;
-  const bh = drawBubble(c, ch.cap, bx, by, bw, L.charX - L.charH * 0.07, sh - 8 - L.charH * 0.9);
-  c.font = '700 13px -apple-system, sans-serif'; c.textAlign = 'left'; c.textBaseline = 'top';
-  c.fillStyle = 'rgba(0,0,0,.55)'; const tag = 'Nạn nhân: ' + (ch.front ? G.victim.name : '???');
-  const tw = c.measureText(tag).width; c.beginPath(); c.roundRect(bx, by + bh + 8, tw + 16, 22, 11); c.fill();
-  c.fillStyle = '#ffe27a'; c.fillText(tag, bx + 8, by + bh + 12);
-  const next = MILESTONES[G.mi + 1];
-  if (next) {
-    c.fillStyle = 'rgba(255,255,255,.75)'; c.font = '600 12px -apple-system, sans-serif';
-    c.fillText(`Mốc tiếp: ${next.at} điểm${next.front && !ch.front ? ' (quay mặt!)' : ''}`, bx + 2, by + bh + 36);
-  }
-
-  // --- khu hứng bia ---
-  const g = c.createLinearGradient(0, sh, 0, H);
-  g.addColorStop(0, '#3b1d0a'); g.addColorStop(1, '#1d0d04');
-  c.fillStyle = g; c.fillRect(0, sh, W, H - sh);
-  c.strokeStyle = 'rgba(255,255,255,.04)'; c.lineWidth = 1;
-  for (let y = sh + 20, r = 0; y < L.groundY; y += 22, r++) {
-    c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke();
-    for (let x = (r % 2) * 30; x < W; x += 60) { c.beginPath(); c.moveTo(x, y); c.lineTo(x, y + 22); c.stroke(); }
-  }
-  c.fillStyle = '#6d3b14'; c.fillRect(0, sh - 4, W, 12);
-  c.fillStyle = '#8d5524'; c.fillRect(0, sh - 4, W, 4);
-  c.fillStyle = '#2a1405'; c.fillRect(0, L.groundY, W, H - L.groundY);
-  if (G.slowT > 0) { c.fillStyle = `rgba(128,216,255,${0.08 + 0.05 * Math.sin(G.time * 6)})`; c.fillRect(0, sh, W, H - sh); }
+  const bd = L.board;
+  drawBoard(c, bd);
+  c.save(); c.beginPath(); c.roundRect(bd.x, bd.y, bd.w, bd.h, 22); c.clip();
+  if (G.slowT > 0) { c.fillStyle = `rgba(128,216,255,${0.08 + 0.05 * Math.sin(G.time * 6)})`; c.fillRect(bd.x, bd.y, bd.w, bd.h); }
+  drawGlass(c, bd.x + 30, bd.y + 14, Math.min(bd.h * 0.24, 120), G.slots.length / CRATE_SLOTS);
+  c.font = `900 ${Math.min(32, bd.w * 0.08)}px "Arial Black", -apple-system, sans-serif`; c.textAlign = 'right'; c.textBaseline = 'top';
+  c.fillStyle = '#e02020'; c.fillText(G.score, bd.x + bd.w - 18, bd.y + 14);
+  drawCaps(c, bd.x + 16, bd.y + bd.h - 22, 10, Math.max(0, G.lives), MAX_LIVES);
 
   for (const it of G.items) {
     if (it.kind === 'beer' || it.kind === 'gold' || it.kind === 'panty') drawBottle(c, it.x, it.y, it.size, it.brand, it.rot, it.kind === 'panty', G.time);
@@ -372,11 +419,14 @@ function render() {
     else if (it.kind === 'deadline') drawDeadline(c, it.x, it.y, it.size * 0.8, it.rot * 0.3);
     else drawBriefcase(c, it.x, it.y, it.size * 0.9, it.rot * 0.3);
   }
+  c.fillStyle = 'rgba(0,0,0,.3)'; c.beginPath(); c.ellipse(G.crate.x, L.groundY + 2, L.crateW * 0.55, 5, 0, 0, Math.PI * 2); c.fill();
   drawCrate(c, G.crate.x, L.crateY, L.crateW, L.crateH, G.slots);
   c.fillStyle = '#fff'; c.font = '700 11px -apple-system, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'top';
   c.fillText(`${G.slots.length}/${CRATE_SLOTS}`, G.crate.x, L.crateY + L.crateH * 0.78);
+  c.restore();
 
   for (const p of G.parts) {
+    if (p.btn) { drawButton(c, p.x, p.y, p.r, p.rot); continue; }
     c.save(); c.translate(p.x, p.y); c.rotate(p.rot); c.globalAlpha = Math.min(1, p.life * 2);
     c.fillStyle = p.c; c.beginPath(); c.moveTo(-p.r, 0); c.lineTo(0, -p.r * 0.6); c.lineTo(p.r, p.r * 0.4); c.closePath(); c.fill();
     c.restore();
@@ -391,8 +441,8 @@ function render() {
   if (G.banner) {
     const b = G.banner, a = b.t < 0.2 ? b.t / 0.2 : Math.max(0, 1 - (b.t - 1.6) / 0.6);
     const sc = 1 + Math.max(0, 0.3 - b.t) * 1.5;
-    c.save(); c.globalAlpha = Math.min(1, a); c.translate(W / 2, sh + 50); c.scale(sc, sc);
-    c.font = `900 ${Math.min(30, W * 0.07)}px -apple-system, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.save(); c.globalAlpha = Math.min(1, a); c.translate(bd.x + bd.w / 2, bd.y + bd.h * 0.38); c.scale(sc, sc);
+    c.font = `900 ${Math.min(30, bd.w * 0.07)}px -apple-system, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
     c.lineWidth = 6; c.strokeStyle = '#a0410d'; c.strokeText(b.text, 0, 0); c.fillStyle = '#ffd23f'; c.fillText(b.text, 0, 0);
     c.restore();
   }
