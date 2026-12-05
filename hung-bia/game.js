@@ -6,18 +6,19 @@ let W = 0, H = 0, DPR = 1, SAFE_T = 0, SAFE_B = 0;
 
 // ---------- MỐC ĐIỂM: đổi cosplay & quay mặt ----------
 // Trước mốc nổ gen: "filter anime" (em gái tai mèo). Nổ gen = tắt filter, lộ đồng nghiệp thật.
+// Kiểu "búp bê Nga": mặc chồng nhiều lớp, mỗi mốc bỏ một lớp ngoài, bên trong là một bộ khác (vẫn kín).
 const MILESTONES = [
-  { at: 0,    costume: 8, front: false, strain: 0.05, cap: 'Hứng bia đi anh ơi, em đang chuẩn bị... 🙈' },
-  { at: 100,  costume: 1, front: false, strain: 0.15, cap: 'Dạ chủ nhân muốn uống thêm không ạ? (hóp bụng...)' },
-  { at: 200,  costume: 2, front: true,  strain: 0.3,  cap: 'Em y tá chuyên trị... say xỉn! 💉' },
-  { at: 300,  costume: 3, front: false, strain: 0.45, cap: 'Eo con kiến đây anh... (gen chật quá 😣)' },
-  { at: 400,  costume: 8, front: true,  strain: 0.65, cap: 'Anh nhìn gì em đấy hả? 😾 (khuy sắp bung rồi...)' },
-  { at: 500,  costume: 5, front: true,  strain: 0.85, cap: 'Anh mà thắng thì dẫn em đi đâu cũng được', hostel: true },
-  { at: 600,  costume: 5, front: true,  burst: true },
-  { at: 700,  costume: 6, front: true,  cap: 'Grào! Em là khủng long nhỏ dễ thương 🦖' },
-  { at: 800,  costume: 7, front: true,  cap: 'Siêu nhân sịp đỏ đến giải cứu bia!' },
-  { at: 900,  costume: 4, front: true,  cap: 'Nóng quá anh ơi 🥵' },
-  { at: 1000, costume: 0, front: true,  cap: 'Thôi về mặc đồ ở nhà cho mát 😌' },
+  { at: 0,    costume: 9,  front: false, strain: 0.05, cap: 'Lạnh quá anh ơi, em mặc hơi nhiều lớp... 🥶' },
+  { at: 100,  costume: 10, front: false, strain: 0.12, cap: 'Bỏ một lớp rồi nè... vẫn còn nhiều lắm 😏' },
+  { at: 200,  costume: 8,  front: true,  strain: 0.25, cap: 'Hoodie mèo đây anh! Nhìn gì mà nhìn 😾' },
+  { at: 300,  costume: 1,  front: true,  strain: 0.4,  cap: 'Dạ chủ nhân muốn uống thêm không ạ? (hóp bụng...)' },
+  { at: 400,  costume: 2,  front: true,  strain: 0.6,  cap: 'Em y tá chuyên trị... say xỉn! 💉 (khuy sắp bung...)' },
+  { at: 500,  costume: 5,  front: true,  strain: 0.85, cap: 'Anh mà thắng thì dẫn em đi đâu cũng được', hostel: true },
+  { at: 600,  costume: 5,  front: true,  burst: true },
+  { at: 700,  costume: 6,  front: true,  cap: 'Grào! Bên trong là khủng long nè 🦖' },
+  { at: 800,  costume: 7,  front: true,  cap: 'Trong khủng long là... siêu nhân sịp đỏ!' },
+  { at: 900,  costume: 3,  front: true,  cap: 'Ơ, trong siêu nhân lại là áo dài 🤔' },
+  { at: 1000, costume: 11, front: true,  cap: 'Lớp trong cùng: đồ ngủ gấu 🐻 Hết lớp rồi, về ngủ thôi!' },
 ];
 const BURST_CAPS = {
   bia: 'Hàng thật giá thật: 5 năm nhậu không nghỉ 🍺',
@@ -47,9 +48,14 @@ function faceImg(v) {
 function drawPortrait(c, size, v, img) {
   c.clearRect(0, 0, size, size);
   c.save(); c.translate(size / 2, size / 2 + size * 0.04);
-  const s = size / 42; c.scale(s, s); c.translate(0, -HEAD_Y + 4);
+  // khung tính cả tai (thỏ/cáo cao tới HEAD_Y - 35) và tóc hai bên
+  const s = size / 56; c.scale(s, s); c.translate(0, -HEAD_Y + 9);
+  setAnimeStyle(v.anime || DEFAULT_ANIME);
+  const toBody = fn => { c.save(); c.translate(0, HEAD_Y); c.scale(1 / (HEAD_SCALE * 0.92), 1 / HEAD_SCALE); c.translate(0, -Y.headC); fn(); c.restore(); };
+  toBody(() => animeHairBack(c));
   drawHead(c, BODIES[v.body] || BODIES.bia, true, img, v.acc, v.av);
-  if (v.anime) { setAnimeStyle(v.anime); animeWig(c); }
+  animeWig(c);
+  toBody(() => animeSideLocks(c));
   c.restore();
 }
 function renderVictims() {
@@ -255,16 +261,24 @@ function startTurn(m) {
     return;
   }
   const reveal = m.front && !ch.front;
-  ch.next = m; ch.turn = 0; ch.turnDur = reveal ? 1.4 : 0.9; ch.reveal = reveal;
+  ch.next = m; ch.turn = 0; ch.turnDur = reveal ? 1.4 : 0.7; ch.reveal = reveal;
   if (reveal) Sound.drumroll(); else Sound.bonus();
 }
 function finishSwap() {
   const ch = G.ch, m = ch.next;
+  if (m.costume !== ch.costume) throwLayer(ch.costume);
   ch.costume = m.costume; ch.front = m.front; ch.cap = m.cap; if (m.hostel) ch.hostel = true;
   if (!ch.bodyT) ch.strain = m.strain || 0;
   if (ch.reveal) { G.zoom = { t: 0 }; Sound.cymbal(); G.banner = { text: 'LỘ MẶT: ' + G.victim.name.toUpperCase() + '!', t: 0 }; }
   else if (m.hostel) { Sound.cymbal(); G.banner = { text: '+500 ĐIỂM!', t: 0 }; }
-  else G.banner = { text: 'ĐỔI ĐỒ: ' + COSTUMES[m.costume].name, t: 0 };
+  else G.banner = { text: 'BỎ LỚP NGOÀI! Còn ' + layersLeft() + ' lớp', t: 0 };
+}
+function layersLeft() { return MILESTONES.slice(G.mi + 1).filter(m => !m.burst).length; }
+// lớp áo ngoài bay vèo ra khỏi khung
+function throwLayer(idx) {
+  const sc = L.charH / 106, x = L.charX, y = L.charFoot + Y.chest * sc, dir = Math.random() < 0.5 ? -1 : 1;
+  G.parts.push({ cloth: true, color: COSTUME_COLORS[idx] || '#888', s: L.charH * 0.28, x, y, vx: dir * rnd(260, 420), vy: rnd(-520, -380), rot: 0, vr: dir * rnd(6, 10), life: 2.5, free: true });
+  Sound.ice();
 }
 function waistPos() { return [L.charX, L.charFoot + Y.waist * (L.charH / 106)]; }
 function popGen() {
@@ -328,7 +342,7 @@ function update(dt) {
   }
 
   for (let i = G.parts.length - 1; i >= 0; i--) {
-    const p = G.parts[i]; p.life -= dt; p.vy += 900 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += dt * (p.btn ? 14 : 8);
+    const p = G.parts[i]; p.life -= dt; p.vy += 900 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += dt * (p.vr || (p.btn ? 14 : 8));
     const floor = p.free ? H + 20 : L.groundY;
     if (p.y > floor) { p.y = floor; p.vy *= -0.3; p.vx *= 0.6; }
     if (p.life <= 0) G.parts.splice(i, 1);
@@ -388,7 +402,8 @@ function drawStage(c) {
     drawHostel(c, L.charX, f.y + 20, L.tall ? f.w * 1.4 : f.w, f.h - 20, G.time, f.x + 10, f.y + f.h - sw * 0.32 - (L.tall ? f.h * 0.45 : 30), sw);
   }
   let sx = 1;
-  if (ch.turn >= 0) sx = Math.max(0.04, Math.abs(Math.cos(Math.PI * ch.turn / ch.turnDur)));
+  if (ch.turn >= 0 && ch.reveal) sx = Math.max(0.04, Math.abs(Math.cos(Math.PI * ch.turn / ch.turnDur)));
+  else if (ch.turn >= 0) sx = 1 + Math.sin(ch.turn * 40) * 0.04 * (1 - ch.turn / ch.turnDur);
   const real = BODIES[G.victim.body] || BODIES.bia;
   const B = ch.bodyT > 0 ? mixBody(BODIES.slim, real, elastic(ch.bodyT)) : BODIES.slim;
   const glitching = ch.burst && !ch.burst.popped && ch.burst.t > 0.4;
@@ -432,7 +447,7 @@ function drawStage(c) {
   const headY = L.charFoot - L.charH * 0.9;
   const bh = drawBubble(c, ch.cap, bx, by, bw, L.charX - L.charH * 0.06, headY);
   c.font = '700 12px -apple-system, sans-serif'; c.textAlign = 'left'; c.textBaseline = 'top';
-  const tag = 'Nạn nhân: ' + (ch.front ? G.victim.name : '???'), tw = c.measureText(tag).width;
+  const tag = 'Nạn nhân: ' + (ch.front ? G.victim.name : '???') + ' · còn ' + layersLeft() + ' lớp', tw = c.measureText(tag).width;
   c.fillStyle = 'rgba(0,0,0,.6)'; c.beginPath(); c.roundRect(bx, by + bh + 6, tw + 16, 20, 10); c.fill();
   c.fillStyle = '#ffe27a'; c.fillText(tag, bx + 8, by + bh + 10);
   const next = MILESTONES[G.mi + 1];
@@ -486,6 +501,7 @@ function render() {
 
   for (const p of G.parts) {
     if (p.btn) { drawButton(c, p.x, p.y, p.r, p.rot); continue; }
+    if (p.cloth) { drawCloth(c, p.x, p.y, p.s, p.rot, p.color); continue; }
     c.save(); c.translate(p.x, p.y); c.rotate(p.rot); c.globalAlpha = Math.min(1, p.life * 2);
     c.fillStyle = p.c; c.beginPath(); c.moveTo(-p.r, 0); c.lineTo(0, -p.r * 0.6); c.lineTo(p.r, p.r * 0.4); c.closePath(); c.fill();
     c.restore();

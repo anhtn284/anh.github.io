@@ -403,6 +403,56 @@ const COSTUMES = [
       }
       feet(c, B, '#fafafa');
     } },
+  { id: 'aophao', name: 'Áo phao + mũ bảo hiểm', pose: 'down', color: '#d84315', sleeve: { color: '#d84315', len: 2, cuff: '#3e2723' },
+    body(c, B, f) {
+      fillLegs(c, B, '#37474f', -200, 10, 1.2);
+      const g = { ...B, ww: B.ww + 3, ch: B.ch + 2, sw: B.sw + 1.5, hw: B.hw + 2.5 };
+      torsoBand(c, g, '#d84315', Y.neck - 2, Y.crotch + 6);
+      c.fillStyle = '#d84315'; c.fillRect(-g.hw, Y.hip, g.hw * 2, Y.crotch + 6 - Y.hip);
+      c.strokeStyle = 'rgba(0,0,0,.25)'; c.lineWidth = 0.6;
+      for (let y = Y.sh + 4; y < Y.crotch + 6; y += 5) { c.beginPath(); c.moveTo(-g.ww - 1, y); c.quadraticCurveTo(0, y + 1.6, g.ww + 1, y); c.stroke(); }
+      c.fillStyle = '#bf360c'; c.fillRect(-B.nk - 2, Y.neck - 3, B.nk * 2 + 4, 5);
+      if (f) { c.strokeStyle = '#ffd23f'; c.lineWidth = 0.8; c.beginPath(); c.moveTo(0, Y.neck); c.lineTo(0, Y.crotch + 6); c.stroke(); }
+      feet(c, B, '#3e2723');
+    },
+    hat(c, B, f) { withHead(c, () => {
+      c.fillStyle = '#ffd23f'; c.beginPath(); c.arc(0, HEAD_Y - 2, 15, Math.PI, 0); c.closePath(); c.fill();
+      c.fillStyle = '#f9a825'; c.fillRect(-16, HEAD_Y - 3, 32, 2.5);
+      c.strokeStyle = '#333'; c.lineWidth = 1; c.beginPath(); c.moveTo(-13, HEAD_Y); c.quadraticCurveTo(0, HEAD_Y + 18, 13, HEAD_Y); c.stroke();
+      if (f) { c.fillStyle = '#90caf9'; c.beginPath(); c.roundRect(-8, HEAD_Y + 3, 16, 9, 3); c.fill(); }
+    }); } },
+  { id: 'aomua', name: 'Áo mưa tiện lợi', pose: 'down', color: '#64b5f6', sleeve: { color: 'rgba(100,181,246,.85)', len: 2 },
+    body(c, B, f) {
+      fillLegs(c, B, '#fafafa', Y.calf - 2, Y.ankle + 1, 0.5);
+      const w0 = Math.max(B.sw, B.ww) + 1.5;
+      c.fillStyle = 'rgba(100,181,246,.85)';
+      c.beginPath(); c.moveTo(-B.nk - 1.5, Y.neck); c.lineTo(B.nk + 1.5, Y.neck); c.lineTo(w0, Y.sh + 2);
+      c.lineTo(w0 + 7, Y.calf + 2); c.quadraticCurveTo(0, Y.calf + 5, -w0 - 7, Y.calf + 2); c.lineTo(-w0, Y.sh + 2); c.closePath(); c.fill();
+      c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 0.6;
+      for (const x of [-0.6, -0.2, 0.25, 0.65]) { c.beginPath(); c.moveTo(x * w0, Y.chest); c.lineTo(x * (w0 + 7), Y.calf + 2); c.stroke(); }
+      if (f) dots(c, '#fff', [[0, Y.chest - 2], [0, Y.waist - 3], [0, Y.hip - 4]], 0.7);
+      feet(c, B, '#1565c0');
+    },
+    hat(c, B, f) { withHead(c, () => {
+      c.strokeStyle = 'rgba(100,181,246,.9)'; c.lineWidth = 5; c.beginPath(); c.arc(0, HEAD_Y, HEAD_R + 2.5, Math.PI * 0.85, Math.PI * 2.15); c.stroke();
+      if (!f) { c.fillStyle = 'rgba(100,181,246,.9)'; c.beginPath(); c.arc(0, HEAD_Y, HEAD_R + 2.5, 0, Math.PI * 2); c.fill(); }
+    }); } },
+  { id: 'gau', name: 'Đồ ngủ gấu', pose: 'down', color: '#8d5a3b', sleeve: { color: '#8d5a3b', len: 2, cuff: '#d7b48f' },
+    behind(c, B, f) { if (!f) return; },
+    body(c, B, f) {
+      fillLegs(c, B, '#8d5a3b', -200, 10, 1);
+      torsoBand(c, B, '#8d5a3b', -200, 10);
+      if (f) { c.fillStyle = '#d7b48f'; c.beginPath(); c.ellipse(0, Y.waist, B.ww * 0.6 + 1, 11, 0, 0, Math.PI * 2); c.fill(); dots(c, '#5d3a24', [[0, Y.chest], [0, Y.waist - 4], [0, Y.waist + 2]], 0.7); }
+      else { c.fillStyle = '#5d3a24'; c.beginPath(); c.arc(0, Y.crotch - 2, 2.6, 0, Math.PI * 2); c.fill(); }
+      feet(c, B, '#5d3a24');
+    },
+    hat(c, B, f) { withHead(c, () => {
+      c.fillStyle = '#8d5a3b';
+      for (const s of [-1, 1]) { c.beginPath(); c.arc(s * 11, HEAD_Y - 13, 5, 0, Math.PI * 2); c.fill(); }
+      c.strokeStyle = '#8d5a3b'; c.lineWidth = 5; c.beginPath(); c.arc(0, HEAD_Y, HEAD_R + 2.5, 0, Math.PI * 2); c.stroke();
+      if (!f) { c.beginPath(); c.arc(0, HEAD_Y, HEAD_R + 2.5, 0, Math.PI * 2); c.fill(); }
+      c.fillStyle = '#d7b48f'; for (const s of [-1, 1]) { c.beginPath(); c.arc(s * 11, HEAD_Y - 13, 2.6, 0, Math.PI * 2); c.fill(); }
+    }); } },
 ];
 function heroCape(c, B) {
   c.fillStyle = '#c62828';
@@ -933,4 +983,17 @@ function animeWig(c) {
   c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 0.7; c.beginPath(); c.arc(0, y - 4, 11, -2.5, -0.65); c.stroke();
   if (AH.style !== 'ngua') animeClips(c, y, 1);
   else { c.fillStyle = '#ff8fb1'; c.beginPath(); c.ellipse(8, y - 13, 2.5, 1.4, 0.5, 0, Math.PI * 2); c.fill(); }
+}
+
+// màu chính của từng bộ, dùng cho áo bay ra khi bỏ lớp
+const COSTUME_COLORS = ['#efece0', '#222', '#fafafa', '#ec5c9b', '#e01e37', '#d4a017', '#43a047', '#1e4fd8', '#f6b8c8', '#d84315', '#64b5f6', '#8d5a3b'];
+function drawCloth(c, x, y, s, rot, color) {
+  c.save(); c.translate(x, y); c.rotate(rot); c.scale(s / 20, s / 20);
+  c.fillStyle = color; c.strokeStyle = 'rgba(0,0,0,.35)'; c.lineWidth = 1;
+  c.beginPath();
+  c.moveTo(-4, -10); c.quadraticCurveTo(0, -7, 4, -10); c.lineTo(12, -6); c.lineTo(9, 0); c.lineTo(6, -2);
+  c.lineTo(7, 10); c.quadraticCurveTo(0, 12, -7, 10); c.lineTo(-6, -2); c.lineTo(-9, 0); c.lineTo(-12, -6); c.closePath();
+  c.fill(); c.stroke();
+  c.strokeStyle = 'rgba(0,0,0,.2)'; c.beginPath(); c.moveTo(-3, -2); c.quadraticCurveTo(0, 3, 3, -1); c.moveTo(-4, 5); c.lineTo(2, 7); c.stroke();
+  c.restore();
 }
