@@ -1,6 +1,12 @@
+// localStorage an toàn: trình duyệt chặn storage thì get trả null, set trả false (không ném lỗi)
+const Store = {
+  get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
+};
+
 // Âm thanh tổng hợp bằng WebAudio (không cần file)
 const Sound = (() => {
-  let ctx = null, muted = localStorage.getItem('hb_muted') === '1';
+  let ctx = null, muted = Store.get('hb_muted') === '1';
   function ac() {
     if (!ctx) { try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; } }
     if (ctx.state === 'suspended') ctx.resume();
@@ -26,7 +32,7 @@ const Sound = (() => {
   return {
     unlock: ac,
     get muted() { return muted; },
-    toggle() { muted = !muted; localStorage.setItem('hb_muted', muted ? '1' : '0'); return muted; },
+    toggle() { muted = !muted; Store.set('hb_muted', muted ? '1' : '0'); return muted; },
     clink() { tone(1800, 0.08, 'triangle', 0.12); tone(2600, 0.1, 'triangle', 0.08, 0.03); },
     bonus() { [660, 880, 1320].forEach((f, i) => tone(f, 0.12, 'square', 0.1, i * 0.07)); },
     bad() { tone(300, 0.3, 'sawtooth', 0.12, 0, -200); },

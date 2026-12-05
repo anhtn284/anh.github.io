@@ -28,16 +28,21 @@ const CRATE_SLOTS = 20, MAX_LIVES = 3;
 
 // ---------- NẠN NHÂN (đồng nghiệp) ----------
 const DEFAULT_VICTIM = { id: 'demo', name: 'Nạn nhân bí ẩn', face: null, acc: 'glasses', body: 'bia', av: DEFAULT_AV, fixed: true };
-let victims = [], selId = localStorage.getItem('hb_sel') || 'demo';
+let victims = [], selId = Store.get('hb_sel') || 'demo';
 const imgCache = {};
 function loadVictims() {
-  try { victims = JSON.parse(localStorage.getItem('hb_victims') || '[]'); } catch (e) { victims = []; }
-  victims = [DEFAULT_VICTIM, ...victims.filter(v => v.id !== 'demo')];
+  let saved = [];
+  try { saved = JSON.parse(Store.get('hb_victims') || '[]'); } catch (e) { saved = []; }
+  // dữ liệu hỏng/sai kiểu: chỉ giữ phần tử hợp lệ (id, name là chuỗi; face rỗng hoặc ảnh data:image)
+  if (!Array.isArray(saved)) saved = [];
+  saved = saved.filter(v => v && typeof v === 'object' && typeof v.id === 'string' && v.id !== 'demo' &&
+    typeof v.name === 'string' && (v.face == null || (typeof v.face === 'string' && v.face.startsWith('data:image/'))) &&
+    (v.av == null || typeof v.av === 'object'));
+  victims = [DEFAULT_VICTIM, ...saved];
   if (!victims.find(v => v.id === selId)) selId = 'demo';
 }
 function saveVictims() {
-  try { localStorage.setItem('hb_victims', JSON.stringify(victims.filter(v => !v.fixed))); }
-  catch (e) { alert('Bộ nhớ đầy, không lưu thêm ảnh được. Hãy xoá bớt nạn nhân.'); }
+  if (!Store.set('hb_victims', JSON.stringify(victims.filter(v => !v.fixed)))) alert('Bộ nhớ đầy, không lưu thêm ảnh được. Hãy xoá bớt nạn nhân.');
 }
 function faceImg(v) {
   if (!v.face) return null;
@@ -73,7 +78,7 @@ function renderVictims() {
       };
       d.appendChild(x);
     }
-    d.onclick = () => { selId = v.id; localStorage.setItem('hb_sel', selId); renderVictims(); };
+    d.onclick = () => { selId = v.id; Store.set('hb_sel', selId); renderVictims(); };
     box.appendChild(d);
   }
 }
@@ -132,7 +137,7 @@ $('fFile').onchange = e => {
 $('saveBtn').onclick = () => {
   const name = $('fName').value.trim() || 'Đồng nghiệp ' + victims.length;
   const v = { id: 'v' + Date.now(), name, face: draftFace, acc: $('fAcc').value, body: $('fBody').value, av: draftFace ? null : draftAv() };
-  victims.push(v); selId = v.id; localStorage.setItem('hb_sel', selId);
+  victims.push(v); selId = v.id; Store.set('hb_sel', selId);
   saveVictims(); renderVictims(); $('cancelBtn').onclick();
 };
 
@@ -532,13 +537,13 @@ function pause() { state = 'pause'; show('pause'); }
 function resume() { state = 'play'; show(null); }
 function gameOver() {
   state = 'over'; Sound.over();
-  const hi = +(localStorage.getItem('hb_hi') || 0);
+  const hi = +(Store.get('hb_hi') || 0);
   $('finalScore').textContent = G.score; $('finalBottles').textContent = G.bottles;
-  if (G.score > hi) { localStorage.setItem('hb_hi', G.score); $('newHi').textContent = '🏆 KỶ LỤC MỚI!'; }
+  if (G.score > hi) { Store.set('hb_hi', G.score); $('newHi').textContent = '🏆 KỶ LỤC MỚI!'; }
   else $('newHi').textContent = 'Kỷ lục: ' + hi;
   show('over');
 }
-function toMenu() { state = 'menu'; $('hiScore').textContent = localStorage.getItem('hb_hi') || 0; renderVictims(); show('menu'); }
+function toMenu() { state = 'menu'; $('hiScore').textContent = Store.get('hb_hi') || 0; renderVictims(); show('menu'); }
 
 $('startBtn').onclick = start;
 $('againBtn').onclick = start;
