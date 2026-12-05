@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Hứng Bia">
+  <meta name="theme-color" content="#2a1608">
+  <meta name="format-detection" content="telephone=no">
+  <title>Hứng Bia Công Ty</title>
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <link rel="icon" type="image/png" href="icon-180.png">
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="screen"></canvas>
+
+  <div id="hud" class="hidden">
+    <div class="pill" id="scoreBox">0</div>
+    <div class="pill" id="livesBox">🍺🍺🍺</div>
+    <div class="right">
+      <button class="pill" id="pauseBtn" aria-label="Tạm dừng">II</button>
+      <button class="pill" id="muteBtn" aria-label="Âm thanh">🔊</button>
+    </div>
+  </div>
+
+  <!-- MENU -->
+  <div id="menu" class="overlay">
+    <div class="panel">
+      <h1>HỨNG BIA<br><span>CÔNG TY</span></h1>
+      <p class="how">Kéo ngón tay để di chuyển <b>két bia</b>. Hứng hết chai, để rơi vỡ <b>3 chai</b> là thua.<br>Mỗi <b>100 điểm</b> "em" đổi một bộ cosplay, <b>200</b> thì quay mặt lại. Hứng tới <b>600 điểm</b> để… <b>tắt filter</b> xem hàng thật! 😏</p>
+      <div class="legend">
+        <span>🍾 Bia thường <b>+10</b></span>
+        <span>🥇 Chai vàng <b>+20</b></span>
+        <span>🩲 Chai mắc quần chip <b>= 2 chai</b></span>
+        <span>🧊 Đá: chậm lại</span>
+        <span>📋 Deadline <b>-30</b></span>
+        <span>💼 Cặp sếp <b>-50</b></span>
+      </div>
+
+      <h3>Chọn nạn nhân</h3>
+      <div id="victims" class="victims"></div>
+      <button id="addBtn" class="ghost">+ Thêm đồng nghiệp</button>
+
+      <div id="addForm" class="form hidden">
+        <label>Tên / biệt danh <input id="fName" maxlength="20" placeholder="VD: Tuấn Bụng Bia"></label>
+        <label>Ảnh mặt (không bắt buộc, chụp thẳng, mặt ở giữa) <input id="fFile" type="file" accept="image/*"></label>
+        <label id="fStyleBox" class="hidden">Kiểu ảnh
+          <select id="fStyle">
+            <option value="distort">Ảnh thật biến dạng (khuyên dùng)</option>
+            <option value="cartoon">Biếm hoạ kiểu tranh</option>
+            <option value="photo">Ảnh gốc</option>
+          </select>
+        </label>
+        <p class="note" id="avNote">Không có ảnh? Tự vẽ mặt biếm hoạ:</p>
+        <div class="row" id="avRow1">
+          <label>Khuôn mặt <select id="avShape"></select></label>
+          <label>Tóc <select id="avHair"></select></label>
+        </div>
+        <div class="row" id="avRow2">
+          <label>Râu <select id="avBeard"></select></label>
+          <label>Màu da <select id="avSkin"></select></label>
+        </div>
+        <div class="row">
+          <label>Phụ kiện
+            <select id="fAcc">
+              <option value="glasses">Kính râm</option>
+              <option value="mask">Mặt nạ nửa mặt</option>
+            </select>
+          </label>
+          <label>Thân hình
+            <select id="fBody">
+              <option value="bia">Bụng bia</option>
+              <option value="que">Gầy que</option>
+              <option value="cu">Ông cụ</option>
+            </select>
+          </label>
+        </div>
+        <canvas id="preview" width="120" height="120"></canvas>
+        <div class="row">
+          <button id="saveBtn">Lưu</button>
+          <button id="cancelBtn" class="ghost">Huỷ</button>
+        </div>
+      </div>
+
+      <button id="startBtn" class="big">BẮT ĐẦU NHẬU 🍻</button>
+      <p class="hi">Kỷ lục: <b id="hiScore">0</b></p>
+      <p class="hint" id="iosHint">Mẹo: bấm <b>Chia sẻ → Thêm vào MH chính</b> để chơi toàn màn hình.</p>
+    </div>
+  </div>
+
+  <!-- PAUSE -->
+  <div id="pause" class="overlay hidden">
+    <div class="panel small">
+      <h2>Tạm dừng</h2>
+      <button id="resumeBtn" class="big">Uống tiếp</button>
+      <button id="quitBtn" class="ghost">Về menu</button>
+    </div>
+  </div>
+
+  <!-- GAME OVER -->
+  <div id="over" class="overlay hidden">
+    <div class="panel small">
+      <h2>XỈN RỒI! 🥴</h2>
+      <p class="result">Điểm: <b id="finalScore">0</b><br>Số chai hứng được: <b id="finalBottles">0</b></p>
+      <p class="hi" id="newHi"></p>
+      <button id="againBtn" class="big">Làm ván nữa</button>
+      <button id="menuBtn" class="ghost">Về menu</button>
+    </div>
+  </div>
+
+  <script src="audio.js"></script>
+  <script src="draw.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
