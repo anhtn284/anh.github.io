@@ -1,7 +1,9 @@
 // Vẽ nhân vật, trang phục cosplay, chai bia, két bia và phông nền
 // Toạ độ nhân vật: gốc (0,0) ở giữa bàn chân, trục y hướng lên là số âm, cao ~106 đơn vị.
 
-const SKIN = '#f0c08a', SKIN_DARK = '#d79f68', HAIR_DOT = '#2b1a0e';
+const BASE_SKIN = '#f0c08a';
+let SKIN = BASE_SKIN, SKIN_DARK = '#d79f68';
+const HAIR_DOT = '#2b1a0e';
 
 const BODIES = {
   bia: { sw: 14, ww: 19, hw: 13, lw: 6, aw: 5, hair: '#1d140c', label: 'Bụng bia' },
@@ -46,20 +48,59 @@ function hairTuft(c, x, y, n = 6, len = 3, dir = 1) {
   }
 }
 
-function drawLegs(c, B, opts = {}) {
+// profile chân: [y, nửa bề rộng (theo lw), lệch ra ngoài]
+const LEG_PROFILE = [[-46, 0.56, 0], [-36, 0.5, 0], [-27, 0.4, 0], [-24, 0.43, 0], [-21, 0.4, 0], [-16, 0.62, 0.12], [-11, 0.5, 0.08], [-6, 0.32, 0], [-2, 0.33, 0]];
+function legPath(c, x, w, s, yTop = -46) {
+  const pts = LEG_PROFILE.filter(p => p[0] >= yTop);
+  c.beginPath();
+  pts.forEach(([y, hw, o], i) => { const xx = x - hw * w + s * o * w; i ? c.lineTo(xx, y) : c.moveTo(xx, y); });
+  for (let i = pts.length - 1; i >= 0; i--) { const [y, hw, o] = pts[i]; c.lineTo(x + hw * w + s * o * w, y); }
+  c.closePath();
+}
+function drawOneLeg(c, B, x, s, yTop = -46) {
+  const w = B.lw * 1.25;
+  c.fillStyle = SKIN; c.strokeStyle = SKIN_DARK; c.lineWidth = 0.5; c.lineJoin = 'round';
+  legPath(c, x, w, s, yTop); c.fill(); c.stroke();
+  // đầu gối gồ
+  if (yTop < -26) { c.beginPath(); c.arc(x, -24, w * 0.28, Math.PI * 0.15, Math.PI * 0.85); c.stroke(); c.beginPath(); c.arc(x, -25.5, w * 0.22, Math.PI * 1.15, Math.PI * 1.85); c.stroke(); }
+  // lông chân xoăn, dày
+  c.save(); legPath(c, x, w + 1.2, s, yTop); c.clip();
+  c.strokeStyle = HAIR_DOT; c.lineWidth = 0.45; c.lineCap = 'round';
+  let k = 0;
+  for (let y = Math.max(yTop, -44) + 1; y < -5; y += 1.5) {
+    for (let j = -1; j <= 1; j++) {
+      k++; const xx = x + j * w * 0.3 + (((k * 37) % 9) / 9 - 0.5) * w * 0.25, d = k % 2 ? 1 : -1;
+      c.beginPath(); c.moveTo(xx, y); c.quadraticCurveTo(xx + d * 1.2, y - 0.6, xx + d * 0.4, y - 1.6); c.stroke();
+    }
+  }
+  c.restore();
+}
+function drawLegs(c, B) {
   const lx = legX(B);
-  for (const s of [-1, 1]) {
-    c.fillStyle = SKIN;
-    c.beginPath(); c.roundRect(s * lx - B.lw / 2, -46, B.lw, 44, B.lw / 2); c.fill();
-    legHair(c, s * lx, -40, -5, B.lw);
+  for (const s of [-1, 1]) drawOneLeg(c, B, s * lx, s);
+}
+function legHair(c, x, y0, y1, w) { // lông lặt vặt cho chỗ khác
+  c.strokeStyle = HAIR_DOT; c.lineWidth = 0.5; c.lineCap = 'round';
+  let k = 0;
+  for (let y = y0; y < y1; y += 2.2) {
+    const off = ((k * 37) % 7) / 7 - 0.5; k++;
+    const xx = x + off * w * 0.8;
+    c.beginPath(); c.moveTo(xx, y); c.lineTo(xx + (k % 2 ? 1 : -1) * 1.3, y - 1.2); c.stroke();
   }
 }
+// bàn chân to bè; với giày cao gót thì ngón chân thò ra ngoài
 function feet(c, B, color, heel = false) {
-  const lx = legX(B);
+  const lx = legX(B), fw = B.lw * 0.7 + 3.2;
   for (const s of [-1, 1]) {
-    c.fillStyle = color;
-    c.beginPath(); c.ellipse(s * lx + s * 1.5, -1.5, B.lw / 2 + 2.2, 2.2, 0, 0, Math.PI * 2); c.fill();
-    if (heel) { c.fillRect(s * lx - 0.6 - s * 2, -1, 1.2, 3); }
+    const x = s * lx + s * 2;
+    if (heel) {
+      c.fillStyle = SKIN; c.beginPath(); c.ellipse(x, -1.8, fw, 2.4, 0, 0, Math.PI * 2); c.fill();
+      dots(c, '#e8a878', [[x + s * (fw - 1), -2.2], [x + s * (fw - 2.6), -2.6], [x + s * (fw - 4), -2.8]], 0.9);
+      c.fillStyle = color; c.beginPath(); c.ellipse(x - s * 1.5, -1.5, fw * 0.6, 1.8, 0, 0, Math.PI * 2); c.fill();
+      c.fillRect(x - s * (fw * 0.6 + 0.5) - 0.7, -1.5, 1.4, 3.5);
+    } else {
+      c.fillStyle = color; c.beginPath(); c.ellipse(x, -1.6, fw, 2.4, 0, 0, Math.PI * 2); c.fill();
+    }
   }
 }
 
@@ -106,28 +147,27 @@ function drawArms(c, B, cos) {
 
 // ---------- ĐẦU & MẶT ----------
 const HEAD_Y = -90, HEAD_R = 13;
-function drawHead(c, B, front, face, acc) {
-  c.fillStyle = SKIN; c.fillRect(-3.5, -80, 7, 6);
+function drawHead(c, B, front, face, acc, av) {
+  const SK = (av && av.skin) || SKIN;
+  c.fillStyle = SK; c.fillRect(-3.5, -80, 7, 6);
   if (!front) {
-    c.fillStyle = SKIN;
+    c.fillStyle = SK;
     c.beginPath(); c.ellipse(-HEAD_R, HEAD_Y + 1, 2.5, 3.5, 0, 0, Math.PI * 2); c.ellipse(HEAD_R, HEAD_Y + 1, 2.5, 3.5, 0, 0, Math.PI * 2); c.fill();
-    c.fillStyle = B.hair; c.beginPath(); c.arc(0, HEAD_Y, HEAD_R, 0, Math.PI * 2); c.fill();
-    c.fillStyle = SKIN; c.beginPath(); c.ellipse(0, HEAD_Y - 7, B.old ? 7 : 3.5, B.old ? 4 : 2.2, 0, 0, Math.PI * 2); c.fill(); // hói
+    c.fillStyle = (!face && av && av.hairColor) || B.hair; c.beginPath(); c.arc(0, HEAD_Y, HEAD_R, 0, Math.PI * 2); c.fill();
+    const bald = B.old || (!face && av && av.hair === 'hoi');
+    c.fillStyle = SK; c.beginPath(); c.ellipse(0, HEAD_Y - 7, bald ? 8 : 3.5, bald ? 5 : 2.2, 0, 0, Math.PI * 2); c.fill(); // hói
     c.fillStyle = SKIN_DARK; c.fillRect(-4, HEAD_Y + 10, 8, 3);
     return;
   }
   c.save(); c.beginPath(); c.arc(0, HEAD_Y, HEAD_R, 0, Math.PI * 2); c.clip();
   if (face && face.complete && face.naturalWidth) {
     c.drawImage(face, -HEAD_R, HEAD_Y - HEAD_R, HEAD_R * 2, HEAD_R * 2);
+    c.restore();
+    c.strokeStyle = 'rgba(0,0,0,.35)'; c.lineWidth = 0.8; c.beginPath(); c.arc(0, HEAD_Y, HEAD_R, 0, Math.PI * 2); c.stroke();
   } else {
-    c.fillStyle = SKIN; c.fillRect(-HEAD_R, HEAD_Y - HEAD_R, HEAD_R * 2, HEAD_R * 2);
-    c.fillStyle = B.hair; c.beginPath(); c.ellipse(0, HEAD_Y - 11, 13, 6, 0, 0, Math.PI * 2); c.fill();
-    c.fillStyle = '#c0392b'; c.beginPath(); c.ellipse(0, HEAD_Y + 6, 4, 2.2, 0, 0, Math.PI); c.fill();
-    c.fillStyle = '#e88'; c.beginPath(); c.ellipse(-8, HEAD_Y + 3, 2.5, 1.5, 0, 0, Math.PI * 2); c.ellipse(8, HEAD_Y + 3, 2.5, 1.5, 0, 0, Math.PI * 2); c.fill();
-    c.fillStyle = HAIR_DOT; c.beginPath(); c.ellipse(-3, HEAD_Y + 3.5, 3.5, 1.2, 0.2, 0, Math.PI * 2); c.ellipse(3, HEAD_Y + 3.5, 3.5, 1.2, -0.2, 0, Math.PI * 2); c.fill();
+    c.restore();
+    drawAvatarFace(c, av || DEFAULT_AV);
   }
-  c.restore();
-  c.strokeStyle = 'rgba(0,0,0,.35)'; c.lineWidth = 0.8; c.beginPath(); c.arc(0, HEAD_Y, HEAD_R, 0, Math.PI * 2); c.stroke();
   drawAccessory(c, acc);
 }
 function drawAccessory(c, acc) {
@@ -252,9 +292,8 @@ const COSTUMES = [
       c.fillStyle = '#d4a017';
       c.beginPath(); c.moveTo(-B.hw - 1, -46); c.lineTo(-B.hw - 6, -2); c.lineTo(B.hw + 6, -2); c.lineTo(B.hw + 1, -46); c.fill();
       const lx = legX(B);
-      c.fillStyle = SKIN; c.beginPath();
-      c.moveTo(lx - B.lw / 2 - 1, -2); c.lineTo(lx, -34); c.lineTo(lx + B.lw / 2 + 1, -2); c.fill();
-      legHair(c, lx, -30, -4, B.lw);
+      c.save(); c.beginPath(); c.moveTo(lx - B.lw * 1.2, -2); c.lineTo(lx - 1, -36); c.lineTo(lx + B.lw * 1.4, -2); c.clip();
+      drawOneLeg(c, B, lx, 1); c.restore();
       for (let i = 0; i < 26; i++) dots(c, 'rgba(255,255,255,.7)', [[((i * 53) % 30) - 15, -70 + ((i * 29) % 66)]], 0.5);
       if (f) chestHair(c);
       feet(c, B, '#f5c518', true);
@@ -322,6 +361,7 @@ function heroCape(c, B) {
 function drawCharacter(c, cx, footY, height, o) {
   const B = BODIES[o.body] || BODIES.bia, cos = COSTUMES[o.costume] || COSTUMES[0], f = o.front;
   const s = height / 106;
+  SKIN = (o.av && o.av.skin) || BASE_SKIN; SKIN_DARK = shade(SKIN, -0.12);
   c.save(); c.translate(cx, footY); c.scale(s * (o.sx ?? 1), s);
   if (o.bob) c.translate(0, o.bob);
   c.fillStyle = 'rgba(0,0,0,.3)'; c.beginPath(); c.ellipse(0, 0, 22, 3, 0, 0, Math.PI * 2); c.fill();
@@ -333,9 +373,10 @@ function drawCharacter(c, cx, footY, height, o) {
   drawArms(c, B, cos);
   if (B.old) { c.strokeStyle = '#6d4c2f'; c.lineWidth = 1.8; const h = armPoints(B, cos.pose, -1)[2]; c.beginPath(); c.moveTo(h[0], h[1]); c.lineTo(h[0] - 2, 0); c.stroke(); }
   cos.after?.(c, B, f);
-  drawHead(c, B, f, o.face, o.acc);
+  drawHead(c, B, f, o.face, o.acc, o.av);
   cos.hat?.(c, B, f);
   c.restore();
+  SKIN = BASE_SKIN; SKIN_DARK = shade(SKIN, -0.12);
 }
 
 // ---------- BIA ----------
@@ -505,4 +546,112 @@ function drawHostel(c, cx, y, w, h, t, signX, signY, signW) {
   c.fillStyle = '#fff8e1'; c.font = `700 ${sh * 0.13}px sans-serif`; c.textAlign = 'center';
   c.fillText('Điều hoà: có (hỏng) · Wifi: chập chờn', sw / 2, sh + sh * 0.16);
   c.restore();
+}
+
+// ---------- MẶT BIẾM HOẠ TỰ VẼ ----------
+const DEFAULT_AV = { shape: 'tron', hair: 'dinh', beard: 'ria', skin: '#f0c08a', hairColor: '#1d140c' };
+const AV_OPTIONS = {
+  shape: { tron: 'Mặt tròn', dai: 'Mặt dài', vuong: 'Mặt vuông' },
+  hair: { dinh: 'Đầu đinh', hoi: 'Hói', xoan: 'Tóc xoăn', ngoi: 'Rẽ ngôi giữa', dai: 'Tóc dài', moi: 'Đầu moi' },
+  beard: { none: 'Không râu', ria: 'Ria mép', quai: 'Râu quai nón', de: 'Râu dê' },
+  skin: { '#f0c08a': 'Da sáng', '#d9a066': 'Da ngăm', '#a8703f': 'Da đen sạm' },
+};
+function avFacePath(c, shape) {
+  c.beginPath();
+  if (shape === 'dai') c.ellipse(0, HEAD_Y + 1, 10.5, 14, 0, 0, Math.PI * 2);
+  else if (shape === 'vuong') c.roundRect(-12.5, HEAD_Y - 12, 25, 26, 6);
+  else c.ellipse(0, HEAD_Y + 0.5, 13, 13, 0, 0, Math.PI * 2);
+}
+function drawAvatarFace(c, av) {
+  const sk = av.skin || SKIN, hc = av.hairColor || '#1d140c', y = HEAD_Y, ink = '#2a1608';
+  const ex = av.shape === 'dai' ? 10.5 : 12.5;
+  // tai vểnh
+  c.fillStyle = sk; c.strokeStyle = ink; c.lineWidth = 0.7;
+  for (const s of [-1, 1]) { c.beginPath(); c.ellipse(s * (ex + 1.5), y + 1, 3, 4.2, s * 0.3, 0, Math.PI * 2); c.fill(); c.stroke(); }
+  if (av.hair === 'dai') { c.fillStyle = hc; c.beginPath(); c.roundRect(-ex - 3, y - 10, ex * 2 + 6, 26, 6); c.fill(); }
+  c.fillStyle = sk; avFacePath(c, av.shape); c.fill(); c.lineWidth = 0.9; c.stroke();
+  c.save(); avFacePath(c, av.shape); c.clip();
+  // tóc
+  c.fillStyle = hc;
+  if (av.hair === 'dinh') { c.fillRect(-15, y - 16, 30, 7); dots(c, hc, [[-7, y - 8.5], [-3, y - 8.2], [1, y - 8.4], [5, y - 8.3], [8, y - 8.6]], 0.5); }
+  else if (av.hair === 'hoi') { c.beginPath(); c.ellipse(-ex, y - 3, 3.5, 5, 0, 0, Math.PI * 2); c.ellipse(ex, y - 3, 3.5, 5, 0, 0, Math.PI * 2); c.fill();
+    c.fillStyle = 'rgba(255,255,255,.55)'; c.beginPath(); c.ellipse(-3, y - 10, 3.5, 1.4, -0.3, 0, Math.PI * 2); c.fill(); }
+  else if (av.hair === 'xoan') { c.fillRect(-15, y - 16, 30, 5); }
+  else if (av.hair === 'ngoi') { c.beginPath(); c.ellipse(-6, y - 10, 9, 5, 0.25, 0, Math.PI * 2); c.ellipse(6, y - 10, 9, 5, -0.25, 0, Math.PI * 2); c.fill(); }
+  else if (av.hair === 'dai') { c.beginPath(); c.ellipse(0, y - 11, 15, 6, 0, 0, Math.PI * 2); c.fill(); c.fillRect(-ex - 2, y - 10, 4, 24); c.fillRect(ex - 2, y - 10, 4, 24); }
+  else if (av.hair === 'moi') { c.beginPath(); c.ellipse(0, y - 12, 15, 4.5, 0, 0, Math.PI * 2); c.fill(); }
+  // râu
+  if (av.beard === 'quai') { c.fillStyle = hc; c.beginPath(); c.moveTo(-15, y - 1); c.quadraticCurveTo(-12, y + 18, 0, y + 17); c.quadraticCurveTo(12, y + 18, 15, y - 1); c.lineTo(10, y + 1); c.quadraticCurveTo(8, y + 10, 0, y + 10); c.quadraticCurveTo(-8, y + 10, -10, y + 1); c.fill(); }
+  c.restore();
+  if (av.hair === 'xoan') { c.fillStyle = hc; for (let a = -2.9; a <= -0.2; a += 0.33) { c.beginPath(); c.arc(Math.cos(a) * 12.5, y + Math.sin(a) * 12.5, 3.2, 0, Math.PI * 2); c.fill(); } }
+  if (av.hair === 'moi') { c.fillStyle = hc; c.beginPath(); c.moveTo(-4, y - 15); c.quadraticCurveTo(2, y - 26, 7, y - 21); c.quadraticCurveTo(4, y - 18, 4, y - 14); c.fill(); }
+  // lông mày rậm
+  c.strokeStyle = hc; c.lineWidth = 1.8; c.lineCap = 'round';
+  c.beginPath(); c.moveTo(-9.5, y - 6); c.lineTo(-3, y - 7.5); c.moveTo(3, y - 7.5); c.lineTo(9.5, y - 6); c.stroke();
+  // mắt
+  dots(c, ink, [[-6, y - 3], [6, y - 3]], 1.2);
+  // mũi to (biếm hoạ)
+  c.fillStyle = shade(sk.startsWith('#') ? sk : '#f0c08a', -0.12); c.strokeStyle = ink; c.lineWidth = 0.7;
+  c.beginPath(); c.ellipse(0, y + 3, 3.6, 3, 0, 0, Math.PI * 2); c.fill(); c.stroke();
+  // miệng cười toe
+  c.fillStyle = '#7a1f1f'; c.beginPath(); c.moveTo(-5.5, y + 7.5); c.quadraticCurveTo(0, y + 13, 5.5, y + 7.5); c.closePath(); c.fill();
+  c.fillStyle = '#fff'; c.fillRect(-3.5, y + 7.6, 7, 1.4);
+  if (av.beard === 'ria') { c.fillStyle = hc; c.beginPath(); c.ellipse(-2.8, y + 6.3, 3.4, 1.3, 0.25, 0, Math.PI * 2); c.ellipse(2.8, y + 6.3, 3.4, 1.3, -0.25, 0, Math.PI * 2); c.fill(); }
+  if (av.beard === 'de') { c.fillStyle = hc; c.beginPath(); c.moveTo(-2.5, y + 12); c.lineTo(0, y + 19); c.lineTo(2.5, y + 12); c.fill(); }
+  // má hồng
+  c.fillStyle = 'rgba(230,90,90,.35)'; c.beginPath(); c.ellipse(-8.5, y + 4, 2.4, 1.5, 0, 0, Math.PI * 2); c.ellipse(8.5, y + 4, 2.4, 1.5, 0, 0, Math.PI * 2); c.fill();
+}
+
+// ---------- BIẾN ẢNH THÀNH BIẾM HOẠ ----------
+// phóng to giữa mặt (mũi/mắt) + giảm màu + viền đen kiểu tranh
+function caricature(src) {
+  const S = src.width, sctx = src.getContext('2d');
+  const inp = sctx.getImageData(0, 0, S, S).data;
+  const warped = new Uint8ClampedArray(inp.length);
+  const cx = S / 2, cy = S * 0.52, R = S * 0.5;
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const dx = x - cx, dy = y - cy, d = Math.hypot(dx, dy), r = d / R;
+    let sx = x, sy = y;
+    if (r < 1 && d > 0) { const nr = Math.pow(r, 1.45) * R; sx = cx + dx / d * nr; sy = cy + dy / d * nr; }
+    const si = (Math.min(S - 1, Math.max(0, Math.round(sy))) * S + Math.min(S - 1, Math.max(0, Math.round(sx)))) * 4, di = (y * S + x) * 4;
+    warped[di] = inp[si]; warped[di + 1] = inp[si + 1]; warped[di + 2] = inp[si + 2]; warped[di + 3] = 255;
+  }
+  const blur = (a) => { // box blur 2 lần
+    let cur = a;
+    for (let pass = 0; pass < 2; pass++) {
+      const out = new Uint8ClampedArray(cur.length);
+      for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+        let r = 0, g = 0, b = 0, n = 0;
+        for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) {
+          const xx = x + i, yy = y + j; if (xx < 0 || yy < 0 || xx >= S || yy >= S) continue;
+          const k = (yy * S + xx) * 4; r += cur[k]; g += cur[k + 1]; b += cur[k + 2]; n++;
+        }
+        const k = (y * S + x) * 4; out[k] = r / n; out[k + 1] = g / n; out[k + 2] = b / n; out[k + 3] = 255;
+      }
+      cur = out;
+    }
+    return cur;
+  };
+  const bl = blur(warped);
+  const gray = new Float32Array(S * S);
+  for (let i = 0; i < S * S; i++) gray[i] = bl[i * 4] * 0.3 + bl[i * 4 + 1] * 0.59 + bl[i * 4 + 2] * 0.11;
+  const out = sctx.createImageData(S, S), o = out.data, step = 42;
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const k = (y * S + x) * 4, g = gray[y * S + x];
+    for (let ch = 0; ch < 3; ch++) {
+      let v = g + (bl[k + ch] - g) * 1.45;               // tăng độ đậm màu
+      v = Math.round(v / step) * step + 10;               // giảm màu
+      o[k + ch] = v;
+    }
+    o[k + 3] = 255;
+    if (x > 0 && y > 0 && x < S - 1 && y < S - 1) {       // viền Sobel
+      const p = (xx, yy) => gray[yy * S + xx];
+      const gx = -p(x - 1, y - 1) - 2 * p(x - 1, y) - p(x - 1, y + 1) + p(x + 1, y - 1) + 2 * p(x + 1, y) + p(x + 1, y + 1);
+      const gy = -p(x - 1, y - 1) - 2 * p(x, y - 1) - p(x + 1, y - 1) + p(x - 1, y + 1) + 2 * p(x, y + 1) + p(x + 1, y + 1);
+      const m = Math.hypot(gx, gy);
+      if (m > 70) { const a = Math.min(1, (m - 70) / 60); o[k] = o[k] * (1 - a) + 40 * a; o[k + 1] = o[k + 1] * (1 - a) + 22 * a; o[k + 2] = o[k + 2] * (1 - a) + 8 * a; }
+    }
+  }
+  sctx.putImageData(out, 0, 0);
+  return src;
 }

@@ -18,7 +18,7 @@ const MILESTONES = [
 const CRATE_SLOTS = 20, MAX_LIVES = 3;
 
 // ---------- NẠN NHÂN (đồng nghiệp) ----------
-const DEFAULT_VICTIM = { id: 'demo', name: 'Nạn nhân bí ẩn', face: null, acc: 'glasses', body: 'bia', fixed: true };
+const DEFAULT_VICTIM = { id: 'demo', name: 'Nạn nhân bí ẩn', face: null, acc: 'glasses', body: 'bia', av: DEFAULT_AV, fixed: true };
 let victims = [], selId = localStorage.getItem('hb_sel') || 'demo';
 const imgCache = {};
 function loadVictims() {
@@ -39,7 +39,7 @@ function drawPortrait(c, size, v, img) {
   c.clearRect(0, 0, size, size);
   c.save(); c.translate(size / 2, size / 2 + size * 0.04);
   const s = size / 34; c.scale(s, s); c.translate(0, -HEAD_Y);
-  drawHead(c, BODIES[v.body] || BODIES.bia, true, img, v.acc);
+  drawHead(c, BODIES[v.body] || BODIES.bia, true, img, v.acc, v.av);
   c.restore();
 }
 function renderVictims() {
@@ -70,16 +70,43 @@ function renderVictims() {
 }
 
 // form thêm đồng nghiệp
-let draftFace = null, draftImg = null;
+let draftRaw = null, draftFace = null, draftImg = null;
+const AV_SEL = { shape: 'avShape', hair: 'avHair', beard: 'avBeard', skin: 'avSkin' };
+for (const [k, id] of Object.entries(AV_SEL)) {
+  $(id).innerHTML = Object.entries(AV_OPTIONS[k]).map(([v, t]) => `<option value="${v}">${t}</option>`).join('');
+  $(id).value = DEFAULT_AV[k];
+  $(id).onchange = drawDraft;
+}
+function draftAv() {
+  const av = { hairColor: DEFAULT_AV.hairColor };
+  for (const [k, id] of Object.entries(AV_SEL)) av[k] = $(id).value;
+  return av;
+}
 function drawDraft() {
-  drawPortrait($('preview').getContext('2d'), 120, { body: $('fBody').value, acc: $('fAcc').value }, draftImg);
+  const hasPhoto = !!draftImg;
+  $('fStyleBox').classList.toggle('hidden', !hasPhoto);
+  ['avNote', 'avRow1', 'avRow2'].forEach(id => $(id).classList.toggle('hidden', hasPhoto));
+  const v = { body: $('fBody').value, acc: $('fAcc').value, av: hasPhoto ? null : draftAv() };
+  const img = draftImg;
+  if (img && !img.complete) { img.onload = drawDraft; return; }
+  drawPortrait($('preview').getContext('2d'), 120, v, img);
+}
+function processFace() {
+  if (!draftRaw) { draftFace = null; draftImg = null; drawDraft(); return; }
+  const c = document.createElement('canvas'); c.width = c.height = draftRaw.width;
+  c.getContext('2d').drawImage(draftRaw, 0, 0);
+  if ($('fStyle').value === 'cartoon') caricature(c);
+  draftFace = c.toDataURL('image/jpeg', 0.85);
+  draftImg = new Image(); draftImg.onload = drawDraft; draftImg.src = draftFace;
 }
 $('addBtn').onclick = () => {
   $('addForm').classList.remove('hidden'); $('addBtn').classList.add('hidden');
-  $('fName').value = ''; $('fFile').value = ''; draftFace = null; draftImg = null; drawDraft();
+  $('fName').value = ''; $('fFile').value = ''; $('fStyle').value = 'cartoon';
+  draftRaw = null; draftFace = null; draftImg = null; drawDraft();
 };
 $('cancelBtn').onclick = () => { $('addForm').classList.add('hidden'); $('addBtn').classList.remove('hidden'); };
 $('fAcc').onchange = $('fBody').onchange = drawDraft;
+$('fStyle').onchange = processFace;
 $('fFile').onchange = e => {
   const file = e.target.files[0]; if (!file) return;
   const url = URL.createObjectURL(file), im = new Image();
@@ -88,15 +115,13 @@ $('fFile').onchange = e => {
     const side = Math.min(im.width, im.height);
     const sx = (im.width - side) / 2, sy = Math.max(0, (im.height - side) * 0.3);
     c.getContext('2d').drawImage(im, sx, sy, side, side, 0, 0, S, S);
-    draftFace = c.toDataURL('image/jpeg', 0.82);
-    draftImg = new Image(); draftImg.onload = drawDraft; draftImg.src = draftFace;
-    URL.revokeObjectURL(url);
+    draftRaw = c; URL.revokeObjectURL(url); processFace();
   };
   im.src = url;
 };
 $('saveBtn').onclick = () => {
   const name = $('fName').value.trim() || 'Đồng nghiệp ' + victims.length;
-  const v = { id: 'v' + Date.now(), name, face: draftFace, acc: $('fAcc').value, body: $('fBody').value };
+  const v = { id: 'v' + Date.now(), name, face: draftFace, acc: $('fAcc').value, body: $('fBody').value, av: draftFace ? null : draftAv() };
   victims.push(v); selId = v.id; localStorage.setItem('hb_sel', selId);
   saveVictims(); renderVictims(); $('cancelBtn').onclick();
 };
@@ -313,7 +338,7 @@ function render() {
   let sx = 1;
   if (ch.turn >= 0) sx = Math.max(0.04, Math.abs(Math.cos(Math.PI * ch.turn / ch.turnDur)));
   const bob = Math.sin(G.time * 3) * 0.8;
-  drawCharacter(c, L.charX, sh - 8, L.charH, { body: G.victim.body, costume: ch.costume, front: ch.front, face: G.face, acc: G.victim.acc, sx, bob });
+  drawCharacter(c, L.charX, sh - 8, L.charH, { body: G.victim.body, costume: ch.costume, front: ch.front, face: G.face, acc: G.victim.acc, av: G.victim.face ? null : (G.victim.av || DEFAULT_AV), sx, bob });
 
   const bw = Math.min(W * 0.5, 260), bx = 10, by = SAFE_T + 48;
   const bh = drawBubble(c, ch.cap, bx, by, bw, L.charX - L.charH * 0.12, sh - L.charH * 0.8);

@@ -57,3 +57,4 @@ button.ghost { background: transparent; color: #ffd23f; border: 2px solid #ffd23
 .hi { font-size: 14px; margin: 10px 0 0; }
 .hint { font-size: 12px; opacity: .7; }
 .result { font-size: 18px; line-height: 1.6; }
+.note { font-size: 12.5px; margin: 4px 0 6px; color: #ffd23f; }

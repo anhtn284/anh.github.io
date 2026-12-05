@@ -47,7 +47,22 @@
 
       <div id="addForm" class="form hidden">
         <label>Tên / biệt danh <input id="fName" maxlength="20" placeholder="VD: Tuấn Bụng Bia"></label>
-        <label>Ảnh mặt (chụp thẳng, mặt ở giữa) <input id="fFile" type="file" accept="image/*"></label>
+        <label>Ảnh mặt (không bắt buộc, chụp thẳng, mặt ở giữa) <input id="fFile" type="file" accept="image/*"></label>
+        <label id="fStyleBox" class="hidden">Kiểu ảnh
+          <select id="fStyle">
+            <option value="cartoon">Biếm hoạ (khuyên dùng)</option>
+            <option value="photo">Ảnh gốc</option>
+          </select>
+        </label>
+        <p class="note" id="avNote">Không có ảnh? Tự vẽ mặt biếm hoạ:</p>
+        <div class="row" id="avRow1">
+          <label>Khuôn mặt <select id="avShape"></select></label>
+          <label>Tóc <select id="avHair"></select></label>
+        </div>
+        <div class="row" id="avRow2">
+          <label>Râu <select id="avBeard"></select></label>
+          <label>Màu da <select id="avSkin"></select></label>
+        </div>
         <div class="row">
           <label>Phụ kiện
             <select id="fAcc">
