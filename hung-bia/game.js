@@ -251,7 +251,7 @@ function finishSwap() {
   const ch = G.ch, m = ch.next;
   ch.costume = m.costume; ch.front = m.front; ch.cap = m.cap; if (m.hostel) ch.hostel = true;
   if (!ch.bodyT) ch.strain = m.strain || 0;
-  if (ch.reveal) { Sound.cymbal(); G.banner = { text: 'LỘ MẶT: ' + G.victim.name.toUpperCase() + '!', t: 0 }; }
+  if (ch.reveal) { G.zoom = { t: 0 }; Sound.cymbal(); G.banner = { text: 'LỘ MẶT: ' + G.victim.name.toUpperCase() + '!', t: 0 }; }
   else if (m.hostel) { Sound.cymbal(); G.banner = { text: '+500 ĐIỂM!', t: 0 }; }
   else G.banner = { text: 'ĐỔI ĐỒ: ' + COSTUMES[m.costume].name, t: 0 };
 }
@@ -262,6 +262,7 @@ function popGen() {
   if (G.mi === BURST_IDX) ch.cap = BURST_CAPS[G.victim.body] || BURST_CAPS.bia;
   Sound.pop(); G.shake = 0.8;
   G.banner = { text: 'TẮT FILTER! LỘ HÀNG THẬT 💥', t: 0 };
+  G.zoom = { t: -0.6 }; // chờ khuy bay rồi mới zoom vào mặt thật
   for (let i = 0; i < 9; i++) G.parts.push({ btn: true, x: wx + rnd(-4, 4), y: wy + rnd(-6, 6), vx: rnd(-420, 420), vy: rnd(-520, -120), r: rnd(4, 6), rot: 0, life: 3, free: true });
   for (let i = 0; i < 10; i++) G.parts.push({ x: wx, y: wy, vx: rnd(-300, 300), vy: rnd(-380, -60), r: rnd(3, 6), c: '#e8cfa8', life: rnd(1, 1.8), rot: rnd(0, 6), free: true });
 }
@@ -338,6 +339,7 @@ function update(dt) {
     if (b.t > 2.3) { ch.bodyT = 1; ch.burst = null; }
   }
   if (G.banner) { G.banner.t += dt; if (G.banner.t > 2.2) G.banner = null; }
+  if (G.zoom) { G.zoom.t += dt; if (G.zoom.t > 2.5) G.zoom = null; }
 }
 
 // ---------- VẼ ----------
@@ -381,11 +383,35 @@ function drawStage(c) {
   const glitching = ch.burst && !ch.burst.popped && ch.burst.t > 0.4;
   const showAnime = ch.anime && !(glitching && Math.random() < (ch.burst.t - 0.4) * 0.8);
   const shakeX = ch.burst && !ch.burst.popped ? Math.sin(G.time * 60) * ch.burst.t * 2 : 0;
+  // phóng to mặt khi quay lại
+  let zk = 0;
+  if (G.zoom) {
+    const t = G.zoom.t;
+    zk = t < 0 ? 0 : t < 0.35 ? t / 0.35 : t < 2.1 ? 1 : Math.max(0, 1 - (t - 2.1) / 0.4);
+    zk = zk * zk * (3 - 2 * zk);
+  }
+  const sc = L.charH / 106, hx = L.charX, hy = L.charFoot + Y.headC * sc;
+  if (zk > 0) {
+    // vạch tốc độ kiểu manga
+    const cx0 = f.x + f.w / 2, cy0 = f.y + f.h * 0.45;
+    c.save(); c.globalAlpha = 0.5 * zk; c.strokeStyle = '#fff';
+    for (let i = 0; i < 48; i++) {
+      const a = i / 48 * Math.PI * 2 + G.time * 0.3, r0 = f.h * 0.3, r1 = f.h * 1.2;
+      c.lineWidth = 1 + (i % 3);
+      c.beginPath(); c.moveTo(cx0 + Math.cos(a) * r0, cy0 + Math.sin(a) * r0); c.lineTo(cx0 + Math.cos(a) * r1, cy0 + Math.sin(a) * r1); c.stroke();
+    }
+    c.restore();
+    const Z = 1 + (Math.min(f.h * 0.5, f.w * 0.5) / (15.6 * sc) - 1) * zk;
+    const tx = hx + (cx0 - hx) * zk, ty = hy + (cy0 - hy) * zk;
+    c.save(); c.translate(tx, ty); c.scale(Z, Z); c.translate(-hx, -hy);
+  }
   drawCharacter(c, L.charX + shakeX, L.charFoot, L.charH, {
     B, costume: ch.costume, front: ch.front, face: G.face, acc: G.victim.acc,
     av: G.victim.face ? null : (G.victim.av || DEFAULT_AV), sx, bob: Math.sin(G.time * 3) * 0.6,
     anime: showAnime, strain: ch.strain, t: G.time, bellyOut: ch.costume === 5 ? Math.min(1, ch.bodyT * 1.2) : 0,
   });
+  if (zk > 0) c.restore();
+  c.globalAlpha = 1 - zk * 0.85;
   if (glitching) {
     c.fillStyle = 'rgba(0,255,200,.12)';
     for (let i = 0; i < 6; i++) c.fillRect(f.x, f.y + Math.random() * f.h, f.w, 2 + Math.random() * 6);
@@ -402,6 +428,16 @@ function drawStage(c) {
   if (next && !L.tall) {
     c.fillStyle = 'rgba(255,255,255,.8)'; c.font = '600 11px -apple-system, sans-serif';
     c.fillText(`Mốc tiếp: ${next.at} điểm${next.front && !ch.front ? ' (quay mặt!)' : ''}${next.burst ? ' (tắt filter?!)' : ''}`, bx + 2, by + bh + 32);
+  }
+  c.globalAlpha = 1;
+  if (zk > 0.5) { // tên nạn nhân to giữa khung khi zoom
+    c.globalAlpha = (zk - 0.5) * 2;
+    const fs = Math.min(26, f.w * 0.07);
+    c.font = `900 ${fs}px -apple-system, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'bottom';
+    c.lineWidth = 5; c.strokeStyle = '#3a1a05'; c.fillStyle = '#ffd23f';
+    const txt = G.victim.name.toUpperCase();
+    c.strokeText(txt, f.x + f.w / 2, f.y + f.h - 10); c.fillText(txt, f.x + f.w / 2, f.y + f.h - 10);
+    c.globalAlpha = 1;
   }
   c.restore();
 }
