@@ -414,6 +414,7 @@ function drawCharacter(c, cx, footY, height, o) {
   const B = o.B || BODIES[o.body] || BODIES.bia, cos = COSTUMES[o.costume] || COSTUMES[0], f = o.front;
   const s = height / 106;
   SMOOTH = !!o.anime;
+  if (o.anime) setAnimeStyle(o.animeStyle);
   SKIN = (o.av && o.av.skin) || BASE_SKIN; SKIN_DARK = shade(SKIN, -0.14);
   c.save(); c.translate(cx, footY); c.scale(s * (o.sx ?? 1), s);
   if (o.bob) c.translate(0, o.bob);
@@ -436,7 +437,7 @@ function drawCharacter(c, cx, footY, height, o) {
   cos.after?.(c, B, f);
   if (o.anime) {
     if (!f) animeHairBack(c);
-    withHead(c, () => { if (f) { drawHead(c, B, true, o.face, o.acc, o.av); animeWig(c); } else drawAnimeHead(c, false, 0); });
+    withHead(c, () => { if (f) { drawHead(c, B, true, o.face, o.acc, o.av); animeWig(c); } else drawAnimeHead(c, false); });
     if (f) animeSideLocks(c);
   } else withHead(c, () => drawHead(c, B, f, o.face, o.acc, o.av));
   cos.hat?.(c, B, f);
@@ -813,96 +814,103 @@ function drawBellyOut(c, B, k) {
   hairTuft(c, 0, y + 5, 5, 1.6); legHair(c, 0, y - 5, y, 0.8);
 }
 
-// ---------- CÔ GÁI ANIME (filter) ----------
-const AH = { hair: '#5b3a32', hairLight: '#8a5a4c', hairDark: '#3a2420', eye1: '#3d2a6b', eye2: '#b99cff', blush: 'rgba(255,120,150,.45)' };
+// ---------- TÓC GIẢ ANIME (filter), mỗi đồng nghiệp một kiểu ----------
+const ANIME_OPTIONS = {
+  hair: { '#5b3a32': 'Nâu', '#2b2b38': 'Đen', '#f2c75c': 'Vàng', '#ff9ccf': 'Hồng', '#8fc8ff': 'Xanh băng', '#cfcfe0': 'Bạch kim', '#b03a48': 'Đỏ rượu' },
+  style: { dai: 'Dài thẳng', bim: 'Hai bím', ngua: 'Đuôi ngựa', bob: 'Ngắn bob' },
+  ears: { meo: 'Tai mèo', tho: 'Tai thỏ', cao: 'Tai cáo', none: 'Không tai' },
+};
+const DEFAULT_ANIME = { hair: '#5b3a32', style: 'dai', ears: 'meo' };
+const AH = { hair: '#5b3a32', hairLight: '#8a5a4c', hairDark: '#3a2420', style: 'dai', ears: 'meo' };
+function setAnimeStyle(st) {
+  st = st || DEFAULT_ANIME;
+  AH.hair = st.hair || DEFAULT_ANIME.hair; AH.style = st.style || 'dai'; AH.ears = st.ears || 'meo';
+  AH.hairLight = shade(AH.hair, 0.35); AH.hairDark = shade(AH.hair, -0.4);
+}
 function hairGrad(c, y0, y1) {
   const g = c.createLinearGradient(0, y0, 0, y1);
   g.addColorStop(0, AH.hairLight); g.addColorStop(0.35, AH.hair); g.addColorStop(1, AH.hairDark); return g;
 }
-// tóc dài phía sau, toạ độ thân (tới eo)
-function animeHairBack(c) {
-  c.fillStyle = hairGrad(c, -108, Y.waist + 6);
-  c.beginPath();
-  c.moveTo(-8.5, -104);
-  c.bezierCurveTo(-13, -98, -12.5, -86, -12, Y.chest);
-  c.quadraticCurveTo(-13, Y.waist, -11, Y.waist + 6);
-  const tips = [-11, -8, -5, -2, 1, 4, 7, 10];
-  for (let i = 0; i < tips.length; i++) c.lineTo(tips[i] + 1.5, Y.waist + (i % 2 ? 2 : 6.5));
-  c.lineTo(11, Y.waist + 6);
-  c.quadraticCurveTo(13, Y.waist, 12, Y.chest);
-  c.bezierCurveTo(12.5, -86, 13, -98, 8.5, -104);
-  c.closePath(); c.fill();
+function hairStrands(c, xs, y0, y1) {
   c.strokeStyle = 'rgba(0,0,0,.18)'; c.lineWidth = 0.35;
-  for (const x of [-8, -4, 0, 4, 8]) { c.beginPath(); c.moveTo(x * 0.7, -98); c.quadraticCurveTo(x * 1.1, Y.chest, x * 1.05, Y.waist + 3); c.stroke(); }
+  for (const x of xs) { c.beginPath(); c.moveTo(x * 0.7, y0); c.quadraticCurveTo(x * 1.1, (y0 + y1) / 2, x * 1.05, y1); c.stroke(); }
+}
+// bím tóc: chuỗi múi tròn
+function braid(c, x0, y0, x1, y1, w) {
+  const n = Math.max(3, Math.round((y1 - y0) / (w * 1.1)));
+  for (let i = 0; i <= n; i++) {
+    const t = i / n, x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t, ww = w * (1 - t * 0.35);
+    c.fillStyle = hairGrad(c, y - ww, y + ww); c.beginPath(); c.ellipse(x, y, ww * 0.8, ww * 0.62, 0, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = 'rgba(0,0,0,.2)'; c.lineWidth = 0.3; c.stroke();
+  }
+  c.fillStyle = '#ff8fb1'; c.beginPath(); c.ellipse(x1, y1 + w * 0.5, w * 0.7, w * 0.35, 0, 0, Math.PI * 2); c.fill();
+  c.fillStyle = hairGrad(c, y1, y1 + 4); c.beginPath(); c.moveTo(x1 - w * 0.5, y1 + w * 0.7); c.lineTo(x1, y1 + w * 2.4); c.lineTo(x1 + w * 0.5, y1 + w * 0.7); c.fill();
+}
+// tóc phía sau, toạ độ thân
+function animeHairBack(c) {
+  const st = AH.style;
+  const bottom = st === 'dai' ? Y.waist + 6 : st === 'bob' ? Y.sh + 1 : Y.neck + 4;
+  c.fillStyle = hairGrad(c, -108, bottom);
+  c.beginPath(); c.moveTo(-8.5, -104);
+  c.bezierCurveTo(-13, -98, -12.5, -90, st === 'dai' ? -12 : -11.5, Math.min(bottom - 3, Y.chest));
+  if (st === 'dai') c.quadraticCurveTo(-13, Y.waist, -11, bottom);
+  const tips = [-11, -8, -5, -2, 1, 4, 7, 10];
+  for (let i = 0; i < tips.length; i++) c.lineTo(tips[i] + 1.5, bottom - (i % 2 ? 4 : 0));
+  c.lineTo(11, bottom);
+  if (st === 'dai') c.quadraticCurveTo(13, Y.waist, 12, Y.chest);
+  c.bezierCurveTo(12.5, -90, 13, -98, 8.5, -104);
+  c.closePath(); c.fill();
+  hairStrands(c, [-8, -4, 0, 4, 8], -98, bottom - 3);
+  if (st === 'ngua') { // đuôi ngựa đung đưa
+    c.fillStyle = hairGrad(c, -104, Y.chest + 6);
+    c.beginPath(); c.moveTo(-3, -102); c.quadraticCurveTo(8, -96, 7, Y.sh); c.quadraticCurveTo(6, Y.chest + 4, 2, Y.chest + 8);
+    c.quadraticCurveTo(3, Y.sh, -1, -96); c.closePath(); c.fill();
+    hairStrands(c, [3, 5], -96, Y.chest + 4);
+  }
+  if (st === 'bim') for (const s of [-1, 1]) braid(c, s * 9.5, -94, s * 8.5, Y.waist - 2, 2.6);
 }
 function animeSideLocks(c) {
-  c.fillStyle = hairGrad(c, -100, Y.chest + 4);
+  const st = AH.style;
+  if (st === 'bim') { for (const s of [-1, 1]) braid(c, s * 9.3, -93, s * 9.6, Y.waist - 2, 2.6); return; }
+  const end = st === 'dai' ? Y.chest + 4 : st === 'bob' ? Y.neck + 1 : Y.neck + 3;
+  c.fillStyle = hairGrad(c, -100, end);
   for (const s of [-1, 1]) {
     c.beginPath();
-    c.moveTo(s * 6.8, -97); c.quadraticCurveTo(s * 9.5, -88, s * 9, Y.sh);
-    c.quadraticCurveTo(s * 10, Y.chest, s * 8.6, Y.chest + 4);
-    c.quadraticCurveTo(s * 8, Y.chest - 2, s * 6.6, Y.sh); c.quadraticCurveTo(s * 6.2, -90, s * 5.5, -96);
+    c.moveTo(s * 6.8, -97); c.quadraticCurveTo(s * 9.5, -90, s * 9.2, Math.min(end - 4, Y.sh));
+    c.quadraticCurveTo(s * 10, end - 2, s * 8.6, end);
+    c.quadraticCurveTo(s * 8, end - 6, s * 6.6, Math.min(end - 6, Y.sh)); c.quadraticCurveTo(s * 6.2, -90, s * 5.5, -96);
     c.closePath(); c.fill();
   }
 }
-// đầu anime: toạ độ đầu cũ (tâm 0,HEAD_Y, bán kính 13)
-function drawAnimeHead(c, front, t) {
+// tai: toạ độ đầu cũ (tâm 0,HEAD_Y, bán kính 13)
+function animeEars(c, y) {
+  const e = AH.ears;
+  if (e === 'none') return;
+  for (const s of [-1, 1]) {
+    if (e === 'tho') {
+      c.save(); c.translate(s * 6, y - 12); c.rotate(s * 0.18);
+      c.fillStyle = '#fafafa'; c.beginPath(); c.ellipse(0, -11, 3.6, 12, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#f7b6c6'; c.beginPath(); c.ellipse(0, -11, 1.8, 9, 0, 0, Math.PI * 2); c.fill();
+      c.restore();
+    } else if (e === 'cao') {
+      c.fillStyle = '#e8873a'; c.beginPath(); c.moveTo(s * 3.5, y - 11); c.lineTo(s * 13, y - 28); c.lineTo(s * 14, y - 5); c.closePath(); c.fill();
+      c.fillStyle = '#fff3e6'; c.beginPath(); c.moveTo(s * 6.5, y - 11); c.lineTo(s * 12.6, y - 23); c.lineTo(s * 12.5, y - 8); c.closePath(); c.fill();
+      c.fillStyle = '#3a2420'; c.beginPath(); c.moveTo(s * 11.4, y - 24); c.lineTo(s * 13, y - 28); c.lineTo(s * 13.3, y - 22); c.closePath(); c.fill();
+    } else {
+      c.fillStyle = AH.hair; c.beginPath(); c.moveTo(s * 5, y - 11); c.lineTo(s * 14, y - 24); c.lineTo(s * 13, y - 6); c.closePath(); c.fill();
+      c.fillStyle = '#f7b6c6'; c.beginPath(); c.moveTo(s * 7.5, y - 11); c.lineTo(s * 12.8, y - 20); c.lineTo(s * 12, y - 9); c.closePath(); c.fill();
+    }
+  }
+}
+// đầu nhìn từ sau
+function drawAnimeHead(c, front) {
   const y = HEAD_Y;
-  // tai mèo
-  for (const s of [-1, 1]) {
-    c.fillStyle = AH.hair; c.beginPath(); c.moveTo(s * 5, y - 11); c.lineTo(s * 14, y - 24); c.lineTo(s * 13, y - 6); c.closePath(); c.fill();
-    c.fillStyle = '#f7b6c6'; c.beginPath(); c.moveTo(s * 7.5, y - 11); c.lineTo(s * 12.8, y - 20); c.lineTo(s * 12, y - 9); c.closePath(); c.fill();
-  }
-  if (!front) {
-    c.fillStyle = hairGrad(c, y - 15, y + 13); c.beginPath(); c.arc(0, y, 13.6, 0, Math.PI * 2); c.fill();
-    c.strokeStyle = 'rgba(0,0,0,.18)'; c.lineWidth = 0.5;
-    for (const x of [-6, -2, 2, 6]) { c.beginPath(); c.moveTo(0, y - 12); c.quadraticCurveTo(x * 1.5, y - 4, x * 1.6, y + 12); c.stroke(); }
-    animeClips(c, y, -1);
-    return;
-  }
-  // mặt
-  const fg = c.createLinearGradient(-12, 0, 12, 0); fg.addColorStop(0, '#ffeee6'); fg.addColorStop(1, '#f6d2c2');
-  c.fillStyle = fg; c.beginPath();
-  c.moveTo(-12.5, y - 2); c.quadraticCurveTo(-12, y + 10, -4, y + 13.5); c.quadraticCurveTo(0, y + 14.8, 4, y + 13.5);
-  c.quadraticCurveTo(12, y + 10, 12.5, y - 2); c.quadraticCurveTo(12.5, y - 14, 0, y - 14); c.quadraticCurveTo(-12.5, y - 14, -12.5, y - 2);
-  c.fill();
-  // má hồng
-  for (const s of [-1, 1]) {
-    c.fillStyle = AH.blush; c.beginPath(); c.ellipse(s * 7.6, y + 6.2, 3, 1.5, 0, 0, Math.PI * 2); c.fill();
-    c.strokeStyle = 'rgba(230,80,110,.6)'; c.lineWidth = 0.35;
-    for (let k = -1; k <= 1; k++) { c.beginPath(); c.moveTo(s * 7.6 + k * 1.2 - 0.5, y + 7); c.lineTo(s * 7.6 + k * 1.2 + 0.5, y + 5.4); c.stroke(); }
-  }
-  // mắt to long lanh (chớp mắt thỉnh thoảng)
-  const blink = (t % 4) > 3.85;
-  for (const s of [-1, 1]) {
-    const ex = s * 5.6, ey = y + 1.2;
-    if (blink) { c.strokeStyle = '#2a1a20'; c.lineWidth = 0.9; c.beginPath(); c.arc(ex, ey - 1, 3.4, 0.2, Math.PI - 0.2); c.stroke(); continue; }
-    c.fillStyle = '#fff'; c.beginPath(); c.ellipse(ex, ey, 3.5, 4, 0, 0, Math.PI * 2); c.fill();
-    const ig = c.createLinearGradient(0, ey - 3.6, 0, ey + 3.6); ig.addColorStop(0, AH.eye1); ig.addColorStop(1, AH.eye2);
-    c.fillStyle = ig; c.beginPath(); c.ellipse(ex + s * 0.2, ey + 0.3, 2.9, 3.7, 0, 0, Math.PI * 2); c.fill();
-    c.fillStyle = '#1d1240'; c.beginPath(); c.ellipse(ex + s * 0.2, ey + 0.4, 1.3, 1.9, 0, 0, Math.PI * 2); c.fill();
-    dots(c, '#fff', [[ex - 1.1, ey - 1.5]], 1.05); dots(c, '#fff', [[ex + 1.1, ey + 1.8]], 0.5);
-    // mi trên dày + đuôi mắt
-    c.fillStyle = '#2a1a20'; c.beginPath();
-    c.moveTo(ex - s * 3.9, ey - 1.4); c.quadraticCurveTo(ex, ey - 5.2, ex + s * 4.2, ey - 2.6);
-    c.lineTo(ex + s * 5.2, ey - 3.4); c.lineTo(ex + s * 4.2, ey - 1.5);
-    c.quadraticCurveTo(ex, ey - 3.9, ex - s * 3.9, ey - 1.4); c.fill();
-    c.strokeStyle = 'rgba(42,26,32,.6)'; c.lineWidth = 0.35; c.beginPath(); c.moveTo(ex - s * 2, ey + 3.9); c.lineTo(ex + s * 2.4, ey + 3.5); c.stroke();
-    // lông mày hơi cau (hờn dỗi)
-    c.strokeStyle = AH.hairDark; c.lineWidth = 0.6; c.beginPath(); c.moveTo(ex - s * 2.5, y - 5.4); c.lineTo(ex + s * 2.6, y - 6.6); c.stroke();
-  }
-  // mũi + miệng mèo ω
-  dots(c, '#e8a99a', [[0.3, y + 6]], 0.35);
-  c.strokeStyle = '#a0404f'; c.lineWidth = 0.5; c.beginPath();
-  c.arc(-0.9, y + 8.4, 0.9, 0.1, Math.PI - 0.1); c.arc(0.9, y + 8.4, 0.9, 0.1, Math.PI - 0.1); c.stroke();
-  // mái tóc
-  c.fillStyle = hairGrad(c, y - 16, y);
-  c.beginPath(); c.moveTo(-14, y + 4); c.quadraticCurveTo(-15.5, y - 15, 0, y - 15.5); c.quadraticCurveTo(15.5, y - 15, 14, y + 4);
-  const pts = [[12, y - 1], [10.5, y - 6.5], [8, y - 1.5], [5.5, y - 7], [3, y - 2.5], [0.5, y - 7.5], [-2.5, y - 2.5], [-5, y - 7], [-7.5, y - 2], [-10, y - 6.5], [-12, y]];
-  for (const [px, py] of pts) c.lineTo(px, py);
-  c.closePath(); c.fill();
-  c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 0.7; c.beginPath(); c.arc(0, y - 4, 11, -2.5, -0.65); c.stroke(); // ánh tóc
-  animeClips(c, y, 1);
+  animeEars(c, y);
+  c.fillStyle = hairGrad(c, y - 15, y + 13); c.beginPath(); c.arc(0, y, 13.6, 0, Math.PI * 2); c.fill();
+  c.strokeStyle = 'rgba(0,0,0,.18)'; c.lineWidth = 0.5;
+  for (const x of [-6, -2, 2, 6]) { c.beginPath(); c.moveTo(0, y - 12); c.quadraticCurveTo(x * 1.5, y - 4, x * 1.6, y + 12); c.stroke(); }
+  if (AH.style === 'ngua') { c.fillStyle = '#ff8fb1'; c.beginPath(); c.ellipse(0, y - 9, 3, 1.6, 0, 0, Math.PI * 2); c.fill(); }
+  animeClips(c, y, -1);
 }
 function animeClips(c, y, dir) {
   c.save(); c.translate(-9 * dir, y - 8); c.rotate(-0.5 * dir);
@@ -911,19 +919,18 @@ function animeClips(c, y, dir) {
   c.fillStyle = '#9fd3ff'; c.fillRect(2.5, 1.5, 4, 1.2);
   c.restore();
 }
-
-// tóc giả anime đội lên mặt thật: tai mèo, mái thưa (không che mắt), kẹp tóc
+// tóc giả đội lên mặt thật: tai, mái thưa (không che mắt), kẹp tóc
 function animeWig(c) {
   const y = HEAD_Y;
-  for (const s of [-1, 1]) {
-    c.fillStyle = AH.hair; c.beginPath(); c.moveTo(s * 5, y - 11); c.lineTo(s * 14, y - 24); c.lineTo(s * 13, y - 6); c.closePath(); c.fill();
-    c.fillStyle = '#f7b6c6'; c.beginPath(); c.moveTo(s * 7.5, y - 11); c.lineTo(s * 12.8, y - 20); c.lineTo(s * 12, y - 9); c.closePath(); c.fill();
-  }
+  animeEars(c, y);
   c.fillStyle = hairGrad(c, y - 16, y - 4);
   c.beginPath(); c.moveTo(-14.5, y + 2); c.quadraticCurveTo(-15.5, y - 15.5, 0, y - 15.5); c.quadraticCurveTo(15.5, y - 15.5, 14.5, y + 2);
-  const pts = [[12.5, y - 4], [10.5, y - 9.5], [8, y - 6], [5.5, y - 10.5], [3, y - 7], [0.5, y - 11], [-2.5, y - 7], [-5, y - 10.5], [-7.5, y - 6], [-10, y - 9.5], [-12.5, y - 3]];
+  const pts = AH.style === 'bob'
+    ? [[12.5, y - 2], [9, y - 8], [3, y - 8.5], [-3, y - 8.5], [-9, y - 8], [-12.5, y - 2]]
+    : [[12.5, y - 4], [10.5, y - 9.5], [8, y - 6], [5.5, y - 10.5], [3, y - 7], [0.5, y - 11], [-2.5, y - 7], [-5, y - 10.5], [-7.5, y - 6], [-10, y - 9.5], [-12.5, y - 3]];
   for (const [px, py] of pts) c.lineTo(px, py);
   c.closePath(); c.fill();
   c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 0.7; c.beginPath(); c.arc(0, y - 4, 11, -2.5, -0.65); c.stroke();
-  animeClips(c, y, 1);
+  if (AH.style !== 'ngua') animeClips(c, y, 1);
+  else { c.fillStyle = '#ff8fb1'; c.beginPath(); c.ellipse(8, y - 13, 2.5, 1.4, 0.5, 0, Math.PI * 2); c.fill(); }
 }

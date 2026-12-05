@@ -27,7 +27,7 @@ const BURST_CAPS = {
 const CRATE_SLOTS = 20, MAX_LIVES = 3;
 
 // ---------- NẠN NHÂN (đồng nghiệp) ----------
-const DEFAULT_VICTIM = { id: 'demo', name: 'Nạn nhân bí ẩn', face: null, acc: 'glasses', body: 'bia', av: DEFAULT_AV, fixed: true };
+const DEFAULT_VICTIM = { id: 'demo', name: 'Nạn nhân bí ẩn', face: null, acc: 'glasses', body: 'bia', av: DEFAULT_AV, anime: DEFAULT_ANIME, fixed: true };
 let victims = [], selId = localStorage.getItem('hb_sel') || 'demo';
 const imgCache = {};
 function loadVictims() {
@@ -47,8 +47,9 @@ function faceImg(v) {
 function drawPortrait(c, size, v, img) {
   c.clearRect(0, 0, size, size);
   c.save(); c.translate(size / 2, size / 2 + size * 0.04);
-  const s = size / 34; c.scale(s, s); c.translate(0, -HEAD_Y);
+  const s = size / 42; c.scale(s, s); c.translate(0, -HEAD_Y + 4);
   drawHead(c, BODIES[v.body] || BODIES.bia, true, img, v.acc, v.av);
+  if (v.anime) { setAnimeStyle(v.anime); animeWig(c); }
   c.restore();
 }
 function renderVictims() {
@@ -86,6 +87,15 @@ for (const [k, id] of Object.entries(AV_SEL)) {
   $(id).value = DEFAULT_AV[k];
   $(id).onchange = drawDraft;
 }
+const ANIME_SEL = { hair: 'anHair', style: 'anStyle', ears: 'anEars' };
+for (const [k, id] of Object.entries(ANIME_SEL)) {
+  $(id).innerHTML = Object.entries(ANIME_OPTIONS[k]).map(([v, t]) => `<option value="${v}">${t}</option>`).join('');
+  $(id).onchange = drawDraft;
+}
+function draftAnime() { const o = {}; for (const [k, id] of Object.entries(ANIME_SEL)) o[k] = $(id).value; return o; }
+function randomizeAnime() {
+  for (const [k, id] of Object.entries(ANIME_SEL)) { const keys = Object.keys(ANIME_OPTIONS[k]); $(id).value = keys[Math.floor(Math.random() * keys.length)]; }
+}
 function draftAv() {
   const av = { hairColor: DEFAULT_AV.hairColor };
   for (const [k, id] of Object.entries(AV_SEL)) av[k] = $(id).value;
@@ -95,7 +105,7 @@ function drawDraft() {
   const hasPhoto = !!draftImg;
   $('fStyleBox').classList.toggle('hidden', !hasPhoto);
   ['avNote', 'avRow1', 'avRow2'].forEach(id => $(id).classList.toggle('hidden', hasPhoto));
-  const v = { body: $('fBody').value, acc: $('fAcc').value, av: hasPhoto ? null : draftAv() };
+  const v = { body: $('fBody').value, acc: $('fAcc').value, av: hasPhoto ? null : draftAv(), anime: draftAnime() };
   const img = draftImg;
   if (img && !img.complete) { img.onload = drawDraft; return; }
   drawPortrait($('preview').getContext('2d'), 120, v, img);
@@ -112,11 +122,12 @@ function processFace() {
 $('addBtn').onclick = () => {
   $('addForm').classList.remove('hidden'); $('addBtn').classList.add('hidden');
   $('fName').value = ''; $('fFile').value = ''; $('fStyle').value = 'distort';
-  draftRaw = null; draftFace = null; draftImg = null; drawDraft();
+  draftRaw = null; draftFace = null; draftImg = null; randomizeAnime(); drawDraft();
 };
 $('cancelBtn').onclick = () => { $('addForm').classList.add('hidden'); $('addBtn').classList.remove('hidden'); };
 $('fAcc').onchange = $('fBody').onchange = drawDraft;
 $('fStyle').onchange = processFace;
+$('anRandom').onclick = () => { randomizeAnime(); drawDraft(); };
 $('fFile').onchange = e => {
   const file = e.target.files[0]; if (!file) return;
   const url = URL.createObjectURL(file), im = new Image();
@@ -131,7 +142,7 @@ $('fFile').onchange = e => {
 };
 $('saveBtn').onclick = () => {
   const name = $('fName').value.trim() || 'Đồng nghiệp ' + victims.length;
-  const v = { id: 'v' + Date.now(), name, face: draftFace, acc: $('fAcc').value, body: $('fBody').value, av: draftFace ? null : draftAv() };
+  const v = { id: 'v' + Date.now(), name, face: draftFace, acc: $('fAcc').value, body: $('fBody').value, av: draftFace ? null : draftAv(), anime: draftAnime() };
   victims.push(v); selId = v.id; localStorage.setItem('hb_sel', selId);
   saveVictims(); renderVictims(); $('cancelBtn').onclick();
 };
@@ -408,7 +419,7 @@ function drawStage(c) {
   drawCharacter(c, L.charX + shakeX, L.charFoot, L.charH, {
     B, costume: ch.costume, front: ch.front, face: G.face, acc: G.victim.acc,
     av: G.victim.face ? null : (G.victim.av || DEFAULT_AV), sx, bob: Math.sin(G.time * 3) * 0.6,
-    anime: showAnime, strain: ch.strain, t: G.time, bellyOut: ch.costume === 5 ? Math.min(1, ch.bodyT * 1.2) : 0,
+    anime: showAnime, animeStyle: G.victim.anime || DEFAULT_ANIME, strain: ch.strain, t: G.time, bellyOut: ch.costume === 5 ? Math.min(1, ch.bodyT * 1.2) : 0,
   });
   if (zk > 0) c.restore();
   c.globalAlpha = 1 - zk * 0.85;
