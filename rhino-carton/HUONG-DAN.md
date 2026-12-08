@@ -37,7 +37,7 @@ Script **không có sẵn logo** nào. Bạn dùng file logo chính thức của
 Logo được in một màu (màu mực như chữ trên thùng), đặt nhỏ ở góc dưới bên phải mặt trước và giữa mặt đầu bên trái. Nếu logo nằm trên nắp thì xoay theo nắp khi đóng/mở. Độ lớn chỉnh ở ô *Cao logo (% cao vách)*.
 
 ## Đóng / mở nắp
-Chạy lại `ThungCarton` và chọn bất kỳ mảnh bìa nào của thùng: nắp sẽ chuyển trạng thái Đóng ↔ Mở (các mảnh nắp, chữ, logo trên nắp được xoay theo; băng keo tự ẩn/hiện).
+Chạy lại `ThungCarton`, chọn bất kỳ mảnh bìa nào của thùng rồi chọn **DongMoNap** (mặc định, Enter): nắp sẽ chuyển trạng thái Đóng ↔ Mở (các mảnh nắp, chữ, logo trên nắp được xoay theo; băng keo tự ẩn/hiện).
 Thùng tạo bằng bản script cũ vẫn đóng/mở được: lần đầu script tự dựng lại nắp theo cách mới.
 Nếu đã di chuyển thùng sau khi tạo thì vẫn dùng được (chỉ hỗ trợ di chuyển, không hỗ trợ xoay).
 
@@ -48,6 +48,23 @@ Nếu đã di chuyển thùng sau khi tạo thì vẫn dùng được (chỉ h�
 | Âm dương – nắp chụp | Nắp chụp lên thân (cao nắp chỉnh theo %) | Nắp lật ngửa, đặt phía sau thân |
 | Khay nắp liền – bế gài | Nắp liền gập xuống, gờ gài phía trước | Nắp xoay mở 105° quanh mép sau |
 
+## Vì sao kích thước thùng lớn hơn hàng?
+Script cộng theo cấu tạo thùng: **lọt lòng = hàng + 2 × khe hở (+ chèn lót)**, **phủ bì = lọt lòng + 2 × độ dày bìa** (chiều cao A1 cộng 4 lớp bìa vì nắp và đáy đều 2 lớp cánh; FOL cộng 6 lớp).
+Ví dụ hàng 1600 × 660 × 170, khe hở 5, bìa 7 mm, thùng A1 → lọt lòng 1610 × 670 × 180 → phủ bì **1624 × 684 × 208**.
+Muốn thùng ôm sát hàng: đặt khe hở = 0; muốn tự quyết lọt lòng: bỏ tick *Tự tính lọt lòng*.
+
+## Bản vẽ kỹ thuật thùng
+Không còn tự vẽ bản trải phẳng nữa. Có 2 cách tạo bản vẽ kỹ thuật:
+1. Khi tạo thùng: tick **Tạo bản vẽ kỹ thuật 2D** (và *Xuất ra AutoCAD* nếu muốn xuất luôn).
+2. Với thùng đã có: chạy `ThungCarton`, chọn thùng → chọn **BanVeKyThuat** ở dòng lệnh. Bản vẽ cũ của thùng đó (nếu có) được vẽ lại; sau đó script hỏi có xuất DWG không.
+
+Bản vẽ (1:1, mm, đặt phẳng bên phải mô hình) gồm:
+- 3 hình chiếu theo góc chiếu thứ nhất (đứng, bằng, cạnh) – nét liền là bao ngoài, nét khuất là lọt lòng, kèm kích thước phủ bì;
+- bảng thông số: tên, loại thùng, bìa, lọt lòng, phủ bì, tổng 3 chiều so với giới hạn, khổ phôi + diện tích, hàng, chèn lót, ngày;
+- bản trải phẳng (đỏ: cắt, xanh nét đứt: cấn gấp) có kích thước khổ phôi;
+- khung bản vẽ và tiêu đề.
+Khi xuất DWG, bản vẽ được dời về gốc toạ độ.
+
 ## Những gì script tạo ra
 Mọi thứ nằm trong layer `Packing::PACKING n::…`:
 - `Carton`: bìa có độ dày thật, gán vật liệu màu kraft.
@@ -57,8 +74,7 @@ Mọi thứ nằm trong layer `Packing::PACKING n::…`:
 - `Kich thuoc`: đường kích thước phủ bì (màu và vật liệu đen, nhìn rõ cả khi Render).
 - `Bang keo`: băng keo dán nắp.
 - `Ghi chu`: bảng thông số giống ảnh mẫu (SIZE, tổng 3 chiều so với giới hạn, lọt lòng, loại thùng, chèn lót, khổ phôi).
-- `Dieline::Cat / Can gap / Chu`: bản trải phẳng. Nét đỏ là đường cắt, nét xanh đứt là đường cấn gấp.
-  Có thể tick *Xuất DWG* để lưu thẳng ra file AutoCAD; bản vẽ được dời về gốc toạ độ trước khi xuất.
+- `Ban ve ky thuat::…` (chỉ khi tick *Tạo bản vẽ kỹ thuật 2D*): xem mục dưới.
 
 Hộp thoại nhớ lựa chọn của lần chạy trước (trong cùng một phiên Rhino).
 

@@ -9,8 +9,8 @@ Cách dùng
   1. Xếp hàng và Group lại (Ctrl+G).
   2. Chạy lệnh:  _-RunPythonScript "đường_dẫn\\TaoThungCarton.py"
   3. Chọn group hàng  ->  hộp thoại hiện ra  ->  "Tạo thùng".
-  4. Muốn ĐÓNG / MỞ một thùng đã tạo: chạy lại lệnh và chọn thùng đó
-     (bất kỳ mảnh bìa nào của thùng).
+  4. Với thùng đã tạo: chạy lại lệnh, chọn thùng đó (bất kỳ mảnh bìa nào),
+     rồi chọn DongMoNap (đóng/mở nắp) hoặc BanVeKyThuat (bản vẽ kỹ thuật 2D + xuất DWG).
 
 Quy ước trục:  W = dài theo X,  D = sâu theo Y,  H = cao theo Z (hệ trục World).
 Mọi thông số nhập/hiển thị theo mm; script tự quy đổi nếu file dùng đơn vị khác.
@@ -82,7 +82,7 @@ DEFAULTS = {
     "inserts_t": {k: t for k, _, t in INSERTS},
     "state": "open", "twin": True, "dims": True, "notes": True,
     "label": "", "arrows": True, "limit": 2600.0,
-    "dieline": True, "dwg": False,
+    "techdraw": False, "dwg": False,
     "goods_auto": True, "goods": [0.0, 0.0, 0.0],
     "seam": True, "tape": True, "tape_bottom": True, "tape_w": 48.0, "tape_color": "Nâu",
     "logo_mode": "Không", "logo_file": "", "logo_size": 22.0, "logo_reselect": False,
@@ -545,6 +545,178 @@ def dieline(kind, inner, t, lid_ratio=100.0):
         bl["origin"] = (u, 0.0)
         u += bl["size"][0] + max(200.0, 0.1 * bl["size"][0])
     return blanks
+
+
+# =====================================================================
+#  BẢN VẼ KỸ THUẬT 2D (thuần Python, mm) – 3 hình chiếu (góc chiếu thứ nhất),
+#  khung tên thông số, bản trải phẳng.  Trả về các nét vẽ để Rhino dựng lại.
+# =====================================================================
+def tech_layout(P, info):
+    P2 = dict(P, tape=False, logo=False, label="", arrows=False)
+    parts = carton_parts(P2)
+    x0, y0, z0, x1, y1, z1 = parts_bbox(parts)
+    X0, Y0, Z0, X1, Y1, Z1 = P["box_inner"]
+    t, kind = P["t"], P["kind"]
+    Wo, Do, Ho = x1 - x0, y1 - y0, z1 - z0
+    G = max(250.0, 0.3 * max(Do, Ho))
+    th = max(14.0, round(0.016 * (Wo + G + Do)))
+    L = {"polys": [], "lines": [], "dims": [], "texts": [], "th": th}
+
+    def poly(layer, pts, closed=True):
+        L["polys"].append((layer, pts, closed))
+
+    def rect(layer, a, b):
+        u0, u1 = sorted((a[0], b[0]))
+        v0, v1 = sorted((a[1], b[1]))
+        poly(layer, [(u0, v0), (u1, v0), (u1, v1), (u0, v1)])
+
+    def line(layer, a, b):
+        L["lines"].append((layer, a, b))
+
+    def text(s, u, v, h=th, just="MC"):
+        L["texts"].append((s, u, v, h, just))
+
+    def dim(a, b, c):
+        L["dims"].append((a, b, c))
+
+    FV = (0.0, Do + G)           # hình chiếu đứng (nhìn từ trước)
+    SV = (Wo + G, Do + G)        # hình chiếu cạnh (nhìn từ trái, đặt bên phải)
+    fr = lambda x, z: (FV[0] + x - x0, FV[1] + z - z0)
+    tp = lambda x, y: (x - x0, y - y0)
+    sd_ = lambda y, z: (SV[0] + y1 - y, SV[1] + z - z0)
+
+    # ---- đường bao + lọt lòng (nét khuất)
+    lid = [p["bb"] for p in parts if p["kind"] == "box" and p["role"] == "lid"]
+    if kind == "TELE" and lid:
+        lz0 = min(b[2] for b in lid)
+        bx0, bx1, by0, by1 = X0 - t, X1 + t, Y0 - t, Y1 + t
+        if lz0 > z0 + 1:
+            poly("net", [fr(bx0, z0), fr(bx1, z0), fr(bx1, lz0), fr(x1, lz0), fr(x1, z1), fr(x0, z1), fr(x0, lz0), fr(bx0, lz0)])
+            poly("net", [sd_(by1, z0), sd_(by0, z0), sd_(by0, lz0), sd_(y0, lz0), sd_(y0, z1), sd_(y1, z1), sd_(y1, lz0), sd_(by1, lz0)])
+        else:
+            rect("net", fr(x0, z0), fr(x1, z1))
+            rect("net", sd_(y0, z0), sd_(y1, z1))
+        line("net", fr(x0, z1 - t), fr(x1, z1 - t))
+        line("net", sd_(y0, z1 - t), sd_(y1, z1 - t))
+    else:
+        rect("net", fr(x0, z0), fr(x1, z1))
+        rect("net", sd_(y0, z0), sd_(y1, z1))
+    rect("net", tp(x0, y0), tp(x1, y1))
+    rect("khuat", fr(X0, Z0), fr(X1, Z1))
+    rect("khuat", tp(X0, Y0), tp(X1, Y1))
+    rect("khuat", sd_(Y0, Z0), sd_(Y1, Z1))
+
+    # ---- các nét đặc trưng từng loại thùng
+    if kind in ("A1", "FOL"):
+        n = 2 if kind == "A1" else 3
+        for i in range(1, n):
+            line("net", fr(x0, Z1 + i * t), fr(x1, Z1 + i * t))
+        for i in range(0, n):
+            line("net", sd_(y0, Z1 + i * t), sd_(y1, Z1 + i * t))
+        if kind == "A1":
+            cy = (Y0 + Y1) / 2
+            if P.get("seam"):
+                line("net", tp(x0, cy - SEAM / 2), tp(x1, cy - SEAM / 2))
+                line("net", tp(x0, cy + SEAM / 2), tp(x1, cy + SEAM / 2))
+            else:
+                line("net", tp(x0, cy), tp(x1, cy))
+    elif kind == "TRAY":
+        lipb = [p["bb"] for p in parts if p["kind"] == "box" and p.get("name") == "Gờ gài nắp"]
+        if lipb:
+            zl = lipb[0][2]
+            line("net", fr(x0, zl), fr(x1, zl))
+            line("net", tp(x0, lipb[0][4]), tp(x1, lipb[0][4]))
+            line("net", sd_(lipb[0][4], z0), sd_(lipb[0][4], zl))
+            line("net", sd_(y0, zl), sd_(lipb[0][4], zl))
+        line("net", fr(x0, Z1), fr(x1, Z1))
+
+    # ---- kích thước
+    o = 0.35 * G
+    dim(fr(x0, z1), fr(x1, z1), (fr(x0, z1)[0], fr(x0, z1)[1] + o))
+    dim(fr(x0, z0), fr(x0, z1), (fr(x0, z0)[0] - o, fr(x0, z0)[1]))
+    dim(tp(x0, y0), tp(x1, y0), (0, -o))
+    dim(tp(x0, y0), tp(x0, y1), (-o, 0))
+    dim(sd_(y1, z1), sd_(y0, z1), (sd_(y1, z1)[0], sd_(y1, z1)[1] + o))
+    dim(sd_(y0, z0), sd_(y0, z1), (sd_(y0, z0)[0] + o, sd_(y0, z0)[1]))
+    W, D, H = info["inner"]
+    text("lọt lòng %d × %d" % (round(W), round(H)), Wo / 2, FV[1] + Ho / 2, th * 0.8)
+    text("lọt lòng %d × %d" % (round(W), round(D)), Wo / 2, Do / 2, th * 0.8)
+    text("lọt lòng %d × %d" % (round(D), round(H)), SV[0] + Do / 2, SV[1] + Ho / 2, th * 0.8)
+    text("HÌNH CHIẾU ĐỨNG (mặt trước)", Wo / 2, FV[1] - 0.3 * G, th)
+    text("HÌNH CHIẾU BẰNG (mặt trên)", Wo / 2, -0.75 * G, th)
+    text("HÌNH CHIẾU CẠNH (mặt trái)", SV[0] + Do / 2, SV[1] - 0.3 * G, th)
+
+    # ---- khung tên / bảng thông số
+    ow, od, oh = info["outer"]
+    lim = info.get("limit", 0)
+    verdict = ""
+    if lim:
+        verdict = ("< %d  ĐẠT" % lim) if info["sum"] <= lim else ("> %d  VƯỢT" % lim)
+    blanks = dieline(kind, info["inner"], t, P.get("lid_ratio", 100.0))
+    rows = [
+        ("Tên", info.get("name", "")),
+        ("Loại thùng", BOX_NAME[kind]),
+        ("Bìa", "%s – dày %g mm" % (info.get("board", ""), t)),
+        ("Lọt lòng W×D×H", "%d × %d × %d mm" % (round(W), round(D), round(H))),
+        ("Phủ bì W×D×H", "%d × %d × %d mm" % (round(ow), round(od), round(oh))),
+        ("Tổng 3 chiều", "%d mm  %s" % (round(info["sum"]), verdict)),
+    ]
+    for bl in blanks:
+        rows.append(("Khổ phôi " + bl["name"].replace("Thùng ", ""),
+                     "%d × %d mm (%.2f m²)" % (round(bl["size"][0]), round(bl["size"][1]), bl["area"])))
+    if info.get("goods"):
+        rows.append(("Hàng W×D×H", "%d × %d × %d mm" % tuple(round(v) for v in info["goods"])))
+    ins = info.get("ins") or {}
+    rows.append(("Chèn lót", ", ".join("%s %g" % (INSERT_NAME[k_], v) for k_, v in ins.items()) or "Không"))
+    rows.append(("Nhóm hàng", info.get("category", "")))
+    rows.append(("Đơn vị / tỉ lệ", "mm – 1:1"))
+    rows.append(("Ngày", info.get("date", "")))
+    rh, c1 = 2.0 * th, 10.0 * th
+    c2 = max(26.0 * th, 0.62 * th * max(len(v) for _, v in rows) + 2 * th)
+    tu, tv = Wo + G, Do
+    tb_h = rh * len(rows)
+    rect("net", (tu, tv), (tu + c1 + c2, tv - tb_h))
+    line("net", (tu + c1, tv), (tu + c1, tv - tb_h))
+    for i, (a, b) in enumerate(rows):
+        v = tv - rh * (i + 0.5)
+        if i:
+            line("net", (tu, tv - rh * i), (tu + c1 + c2, tv - rh * i))
+        text(a, tu + 0.5 * th, v, th * 0.85, "ML")
+        text(b, tu + c1 + 0.5 * th, v, th * 0.85, "ML")
+
+    # ---- bản trải phẳng (đặt bên dưới)
+    fs = th * 0.9
+    bh = max(bl["size"][1] for bl in blanks)
+    dv = min(-1.1 * G, tv - tb_h) - 0.6 * G - bh - 4 * fs
+    for bl in blanks:
+        sh = lambda pt: (pt[0], pt[1] + dv)
+        for c in bl["cut"]:
+            poly("cut", [sh(pt) for pt in c])
+        for a, b in bl["cut_lines"]:
+            line("cut", sh(a), sh(b))
+        for a, b in bl["crease"]:
+            line("crease", sh(a), sh(b))
+        for s_, u, v in bl["labels"]:
+            text(s_, u, v + dv, fs * 0.8)
+        u0 = bl["origin"][0]
+        w, h = bl["size"]
+        text("BẢN TRẢI PHẲNG – %s (%d × %d)" % (bl["name"], round(w), round(h)), u0, dv + h + 2.5 * fs, fs, "BL")
+        dim((u0, dv), (u0 + w, dv), (u0, dv - 2.5 * fs))
+        dim((u0 + w, dv), (u0 + w, dv + h), (u0 + w + 2.5 * fs, dv))
+    text("Nét liền đỏ: đường cắt   ·   Nét đứt xanh: đường cấn gấp   ·   Kích thước phôi theo đường tâm bìa (≈)",
+         0, dv - 5 * fs, fs * 0.8, "BL")
+
+    # ---- khung bản vẽ + tiêu đề
+    pts = [pt for _, ps, _ in L["polys"] for pt in ps] + [pt for _, a, b in L["lines"] for pt in (a, b)]
+    pts += [c for _, _, c in L["dims"]]
+    mnu, mxu = min(p[0] for p in pts), max(p[0] for p in pts)
+    mnv, mxv = min(p[1] for p in pts), max(p[1] for p in pts)
+    m = 0.5 * G
+    title_v = mxv + 0.5 * G
+    text("BẢN VẼ KỸ THUẬT THÙNG CARTON – %s" % info.get("name", ""), mnu, title_v, th * 1.6, "BL")
+    rect("frame", (mnu - m, mnv - m), (mxu + m, title_v + th * 1.6 + m))
+    L["blanks"] = blanks
+    return L
 
 
 # =====================================================================
@@ -1058,8 +1230,8 @@ if IN_RHINO:
         cb_dims = _check("Đường kích thước", o["dims"])
         cb_notes = _check("Ghi chú thông số (như bảng PACKING)", o["notes"])
         st_limit = _stepper(o["limit"], 0, 100000, 0, 10)
-        cb_die = _check("Vẽ bản trải phẳng (dieline)", o["dieline"])
-        cb_dwg = _check("Xuất dieline ra AutoCAD (.dwg)", o["dwg"])
+        cb_die = _check("Tạo bản vẽ kỹ thuật 2D (3 hình chiếu + trải phẳng + bảng thông số)", o["techdraw"])
+        cb_dwg = _check("Xuất bản vẽ kỹ thuật ra AutoCAD (.dwg)", o["dwg"])
         R2 = _layout()
         R2.AddRow(_label("Trạng thái nắp:"), dd_state)
         R2.AddRow(cb_twin)
@@ -1151,7 +1323,7 @@ if IN_RHINO:
             o["state"] = "open" if dd_state.SelectedIndex == 1 else "closed"
             o["twin"], o["dims"], o["notes"] = bool(cb_twin.Checked), bool(cb_dims.Checked), bool(cb_notes.Checked)
             o["limit"] = st_limit.Value
-            o["dieline"], o["dwg"] = bool(cb_die.Checked), bool(cb_dwg.Checked)
+            o["techdraw"], o["dwg"] = bool(cb_die.Checked), bool(cb_dwg.Checked)
             o["seam"], o["tape"], o["tape_bottom"] = bool(cb_seam.Checked), bool(cb_tape.Checked), bool(cb_tbot.Checked)
             o["tape_color"] = tape_names[max(0, dd_tcol.SelectedIndex)]
             o["tape_w"] = st_tw.Value
@@ -1207,7 +1379,7 @@ if IN_RHINO:
                 for key in ins_cb:
                     ins_cb[key].Enabled = o["use_inserts"]
                     ins_st[key].Enabled = o["use_inserts"]
-                cb_dwg.Enabled = o["dieline"]
+                cb_dwg.Enabled = o["techdraw"]
                 lm = o["logo_mode"]
                 bt_file.Enabled = lm == LOGO_MODES[2]
                 n_prev = len([i for i in (sc.sticky.get("TaoThungCarton_logo_ids") or []) if rs.IsObject(i)])
@@ -1387,6 +1559,9 @@ if IN_RHINO:
             if opened:
                 apply_state(find_carton(cid), True, k, rg.Vector3d.Zero)
             params["opened"] = opened
+            params["info"] = {"name": name, "board": o["board"], "inner": list(r["inner"]),
+                              "outer": list(r["outer"]), "sum": r["sum"], "limit": o["limit"],
+                              "goods": list(r["goods"]), "ins": r["ins"], "category": o["category"]}
             save_params(floor_obj, params)
 
             ob = parts_bbox(carton_parts(P))          # phủ bì (mm, trạng thái đóng)
@@ -1425,7 +1600,7 @@ if IN_RHINO:
 
             bball = rs.BoundingBox(all3d)
             ow, od, oh = r["outer"]
-            blanks = dieline(o["kind"], r["inner"], o["t"], o["lid_ratio"]) if (o["dieline"] or o["notes"]) else []
+            blanks = dieline(o["kind"], r["inner"], o["t"], o["lid_ratio"]) if o["notes"] else []
 
             if o["notes"]:
                 M = max(ow, od, oh)
@@ -1463,10 +1638,12 @@ if IN_RHINO:
                     add_geo(te, layers["notes"], cid, "note", "", col)
                     y -= h * 1.7 * k
 
-            if o["dieline"]:
-                die_ids = draw_dieline(blanks, base, cid, k, bball, name, o)
-                if o["dwg"] and die_ids:
-                    export_dwg(die_ids, name, k)
+            if o["techdraw"]:
+                span = max(bball[1].X - bball[0].X, bball[3].Y - bball[0].Y)
+                anchor = rg.Point3d(bball[1].X + max(300.0 * k, 0.15 * span), bball[0].Y, bball[0].Z)
+                tids = draw_tech(P, tech_info(params), base, cid, k, anchor)
+                if o["dwg"] and tids:
+                    export_dwg(tids, name, k)
         finally:
             rs.EnableRedraw(True)
         rs.UnselectAllObjects()
@@ -1474,62 +1651,94 @@ if IN_RHINO:
             name, BOX_NAME[o["kind"]], round(r["outer"][0]), round(r["outer"][1]), round(r["outer"][2]), round(r["sum"])))
         print("Chạy lại lệnh và chọn thùng để ĐÓNG/MỞ nắp.")
 
-    # ---------------- vẽ & xuất dieline ----------------
-    def draw_dieline(blanks, base, cid, k, bball, name, o):
-        if not blanks:
-            return []
-        L_cut = ensure_layer(base + "::Dieline::Cat", sd.Color.FromArgb(220, 30, 30))
-        L_crs = ensure_layer(base + "::Dieline::Can gap", sd.Color.FromArgb(30, 90, 200), linetype="Dashed")
-        L_txt = ensure_layer(base + "::Dieline::Chu", BLACK, ensure_material("Den - kich thuoc", BLACK))
-        span = max(bball[1].X - bball[0].X, bball[3].Y - bball[0].Y)
-        ox = bball[1].X + max(300.0 * k, 0.15 * span)
-        oy, oz = bball[0].Y, bball[0].Z
-        P = lambda u, v: rg.Point3d(ox + u * k, oy + v * k, oz)
+    # ---------------- bản vẽ kỹ thuật ----------------
+    def tech_info(params):
+        """Thông tin cho khung tên; thùng tạo bằng bản cũ thì suy ra từ P."""
+        P = params["P"]
+        info = dict(params.get("info") or {})
+        X0, Y0, Z0, X1, Y1, Z1 = P["box_inner"]
+        info.setdefault("name", params.get("name", ""))
+        info.setdefault("inner", [X1 - X0, Y1 - Y0, Z1 - Z0])
+        info.setdefault("outer", list(outer_dims(P["kind"], *info["inner"], P["t"])))
+        info.setdefault("sum", sum(info["outer"]))
+        info.setdefault("limit", 2600.0)
+        info.setdefault("board", "")
+        info["date"] = System.DateTime.Now.ToString("dd/MM/yyyy")
+        return info
+
+    def draw_tech(P, info, base, cid, k, anchor):
+        """Dựng bản vẽ kỹ thuật 2D trên mặt phẳng XY; anchor = góc dưới-trái (model)."""
+        L = tech_layout(P, info)
+        lay = {
+            "net": ensure_layer(base + "::Ban ve ky thuat::Net thay", BLACK, ensure_material("Den - kich thuoc", BLACK)),
+            "khuat": ensure_layer(base + "::Ban ve ky thuat::Net khuat", sd.Color.FromArgb(90, 90, 90), linetype="Hidden"),
+            "cut": ensure_layer(base + "::Ban ve ky thuat::Dieline cat", sd.Color.FromArgb(220, 30, 30)),
+            "crease": ensure_layer(base + "::Ban ve ky thuat::Dieline can gap", sd.Color.FromArgb(30, 90, 200), linetype="Dashed"),
+            "frame": ensure_layer(base + "::Ban ve ky thuat::Khung", BLACK),
+            "chu": ensure_layer(base + "::Ban ve ky thuat::Chu & kich thuoc", BLACK, ensure_material("Den - kich thuoc", BLACK)),
+        }
+        allpts = [pt for _, ps, _ in L["polys"] for pt in ps]
+        mnu = min(pt[0] for pt in allpts)
+        mnv = min(pt[1] for pt in allpts)
+        Pm = lambda u, v: rg.Point3d(anchor.X + (u - mnu) * k, anchor.Y + (v - mnv) * k, anchor.Z)
         ids = []
-        total_w = max(bl["origin"][0] + bl["size"][0] for bl in blanks)
-        total_h = max(bl["size"][1] for bl in blanks)
-        fs = max(10.0, 0.022 * max(total_w, total_h))
-        for bl in blanks:
-            for poly in bl["cut"]:
-                pts = [P(u, v) for u, v in poly] + [P(*poly[0])]
-                ids.append(add_geo(rg.PolylineCurve(List[rg.Point3d](pts)), L_cut, cid, "dieline"))
-            for a, b in bl["cut_lines"]:
-                ids.append(add_geo(rg.LineCurve(P(*a), P(*b)), L_cut, cid, "dieline"))
-            for a, b in bl["crease"]:
-                ids.append(add_geo(rg.LineCurve(P(*a), P(*b)), L_crs, cid, "dieline"))
-            for s, u, v in bl["labels"]:
-                te = rg.TextEntity.Create(s, rg.Plane(P(u, v), rg.Vector3d.ZAxis), sc.doc.DimStyles.Current, False, 0, 0)
-                te.TextHeight = fs * k
-                te.Justification = rg.TextJustification.MiddleCenter
-                ids.append(add_geo(te, L_txt, cid, "dieline"))
-            u0 = bl["origin"][0]
-            w, h = bl["size"]
-            te = rg.TextEntity.Create("%s – khổ phôi %d × %d mm" % (bl["name"], round(w), round(h)),
-                                      rg.Plane(P(u0, h + fs * 2), rg.Vector3d.ZAxis), sc.doc.DimStyles.Current, False, 0, 0)
-            te.TextHeight = fs * 1.2 * k
-            te.Justification = rg.TextJustification.BottomLeft
-            ids.append(add_geo(te, L_txt, cid, "dieline"))
+        for layer, pts, closed in L["polys"]:
+            q = [Pm(*pt) for pt in pts] + ([Pm(*pts[0])] if closed else [])
+            ids.append(add_geo(rg.PolylineCurve(List[rg.Point3d](q)), lay[layer], cid, "drawing"))
+        for layer, a, b in L["lines"]:
+            ids.append(add_geo(rg.LineCurve(Pm(*a), Pm(*b)), lay[layer], cid, "drawing"))
+        just = {"MC": rg.TextJustification.MiddleCenter, "ML": rg.TextJustification.MiddleLeft,
+                "BL": rg.TextJustification.BottomLeft}
+        for txt, u, v, h, j in L["texts"]:
+            te = rg.TextEntity.Create(txt, rg.Plane(Pm(u, v), rg.Vector3d.ZAxis), sc.doc.DimStyles.Current, False, 0, 0)
+            te.TextHeight = h * k
+            te.Justification = just[j]
+            ids.append(add_geo(te, lay["chu"], cid, "drawing", "", BLACK))
+        style = ensure_dimstyle(int(round(L["th"])))
+        for a, b, c in L["dims"]:
             try:
-                style = ensure_dimstyle(int(round(fs)))
-                for a, b, c in [((u0, 0), (u0 + w, 0), (u0, -fs * 3)), ((u0 + w, 0), (u0 + w, h), (u0 + w + fs * 3, 0))]:
-                    did = rs.AddAlignedDimension(P(*a), P(*b), P(*c), style)
-                    if did:
-                        tag(did, L_txt, cid, "dieline", BLACK)
-                        ids.append(did)
+                did = rs.AddAlignedDimension(Pm(*a), Pm(*b), Pm(*c), style)
+                if did:
+                    tag(did, lay["chu"], cid, "drawing", BLACK)
+                    ids.append(did)
             except Exception as ex:
-                print("Không tạo được kích thước dieline:", ex)
-        te = rg.TextEntity.Create("BẢN TRẢI PHẲNG – %s – %s – bìa %s %gmm   (đỏ: cắt · xanh nét đứt: cấn gấp)" % (
-            name, BOX_NAME[o["kind"]], o["board"], o["t"]),
-            rg.Plane(P(0, total_h + fs * 5), rg.Vector3d.ZAxis), sc.doc.DimStyles.Current, False, 0, 0)
-        te.TextHeight = fs * 1.4 * k
-        te.Justification = rg.TextJustification.BottomLeft
-        ids.append(add_geo(te, L_txt, cid, "dieline"))
-        rs.AddObjectsToGroup(ids, new_group(name + " - dieline"))
+                print("Không tạo được kích thước:", ex)
+        rs.AddObjectsToGroup(ids, new_group(info.get("name", "") + " - ban ve ky thuat"))
         return ids
 
+    def techdraw_existing(cid):
+        """Xuất bản vẽ kỹ thuật cho thùng đã tạo."""
+        objs = find_carton(cid)
+        floor = [o for o in objs if o.Attributes.GetUserString("carton_role") == "floor"]
+        if not floor:
+            print("Không tìm thấy dữ liệu thùng.")
+            return
+        params = load_params(floor[0])
+        info = tech_info(params)
+        k = unit_k()
+        # xoá bản vẽ cũ của thùng này (nếu có) rồi vẽ lại
+        old = [o for o in objs if o.Attributes.GetUserString("carton_role") == "drawing"]
+        bbs = [o.Geometry.GetBoundingBox(True) for o in objs
+               if o.Attributes.GetUserString("carton_role") not in ("drawing", "dieline", "note", "dim")]
+        mxx = max(b.Max.X for b in bbs)
+        mny = min(b.Min.Y for b in bbs)
+        mnz = min(b.Min.Z for b in bbs)
+        span = max(max(b.Max.X for b in bbs) - min(b.Min.X for b in bbs), 1.0)
+        rs.EnableRedraw(False)
+        try:
+            for o in old:
+                sc.doc.Objects.Delete(o, True)
+            base = params.get("layer_carton", "Packing::" + info["name"] + "::Carton").rsplit("::", 1)[0]
+            ids = draw_tech(params["P"], info, base, cid, k, rg.Point3d(mxx + max(300.0 * k, 0.15 * span), mny, mnz))
+        finally:
+            rs.EnableRedraw(True)
+        print("%s: đã tạo bản vẽ kỹ thuật (layer ...::Ban ve ky thuat)." % info["name"])
+        if ids and rs.MessageBox("Xuất bản vẽ kỹ thuật ra file AutoCAD (.dwg)?", 4 | 32) == 6:
+            export_dwg(ids, info["name"], k)
+
     def export_dwg(ids, name, k):
-        path = rs.SaveFileName("Xuất dieline ra AutoCAD", "AutoCAD (*.dwg)|*.dwg||", None,
-                               name.replace(" ", "_") + "_dieline.dwg", "dwg")
+        path = rs.SaveFileName("Xuất bản vẽ kỹ thuật ra AutoCAD", "AutoCAD (*.dwg)|*.dwg||", None,
+                               name.replace(" ", "_") + "_ban_ve_ky_thuat.dwg", "dwg")
         if not path:
             return
         bb = rs.BoundingBox(ids)
@@ -1544,7 +1753,7 @@ if IN_RHINO:
     def main():
         if sc.doc.ModelUnitSystem != Rhino.UnitSystem.Millimeters:
             print("Lưu ý: file không dùng mm – script tự quy đổi, thông số nhập vẫn là mm.")
-        ids = rs.GetObjects("Chọn group hàng (hoặc chọn 1 thùng đã tạo để ĐÓNG/MỞ nắp)",
+        ids = rs.GetObjects("Chọn group hàng (hoặc chọn 1 thùng đã tạo để Đóng/Mở nắp hoặc xuất Bản vẽ kỹ thuật)",
                             preselect=True, select=False, group=True)
         if not ids:
             return
@@ -1552,7 +1761,13 @@ if IN_RHINO:
             cid = rs.GetUserText(i, "carton_id")
             if cid:
                 if cid.endswith("-twin"):
-                    print("Đây là thùng minh hoạ đã đóng – hãy chọn thùng chính để Đóng/Mở.")
+                    print("Đây là thùng minh hoạ đã đóng – hãy chọn thùng chính.")
+                    return
+                act = rs.GetString("Thùng đã tạo – chọn thao tác", "DongMoNap", ["DongMoNap", "BanVeKyThuat"])
+                if act is None:
+                    return
+                if act.lower().startswith("banve"):
+                    techdraw_existing(cid)
                 else:
                     toggle(cid)
                 return
