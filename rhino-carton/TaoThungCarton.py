@@ -67,6 +67,11 @@ TELE_GAP = 2.0       # khe giữa thân và nắp chụp (mm)
 ANG_LONG = 165.0     # góc mở cánh dài
 ANG_SHORT = 120.0    # góc mở cánh ngắn
 ANG_TRAY = 105.0     # góc mở nắp liền
+SEAM = 4.0           # rãnh giữa 2 cánh dài A1 khi đóng (mm)
+TAPE_T = 0.5         # độ dày thể hiện băng keo (mm)
+
+TAPE_COLORS = [("Nâu", (150, 105, 55), 0.25), ("Trong suốt", (225, 215, 195), 0.7), ("Trắng", (245, 245, 242), 0.0)]
+LOGO_MODES = ["Không", "Đối tượng trong file (curve/hatch)", "File ảnh (PNG/JPG)"]
 
 DEFAULTS = {
     "name": "", "category": "Khác", "kind": "A1",
@@ -78,6 +83,9 @@ DEFAULTS = {
     "state": "open", "twin": True, "dims": True, "notes": True,
     "label": "", "arrows": True, "limit": 2600.0,
     "dieline": True, "dwg": False,
+    "goods_auto": True, "goods": [0.0, 0.0, 0.0],
+    "seam": True, "tape": True, "tape_bottom": True, "tape_w": 48.0, "tape_color": "Nâu",
+    "logo_mode": "Không", "logo_file": "", "logo_size": 22.0, "logo_reselect": False,
 }
 
 
@@ -141,8 +149,20 @@ def outer_dims(kind, W, D, H, t):
     raise ValueError(kind)
 
 
+def effective_goods(goods, o):
+    """Kích thước hàng dùng để tính: đo từ group, hoặc nhập tay (vd. đệm ép xẹp).
+    Giữ tâm X/Y và đáy hàng như group thật."""
+    if o.get("goods_auto", True):
+        return tuple(goods)
+    gx0, gy0, gz0, gx1, gy1, gz1 = goods
+    w, d, h = [float(v) for v in o["goods"]]
+    cx, cy = (gx0 + gx1) / 2.0, (gy0 + gy1) / 2.0
+    return (cx - w / 2, cy - d / 2, gz0, cx + w / 2, cy + d / 2, gz0 + h)
+
+
 def compute(goods, o):
-    """goods = (x0,y0,z0,x1,y1,z1) mm.  Trả về dict kết quả."""
+    """goods = (x0,y0,z0,x1,y1,z1) mm (đo từ group).  Trả về dict kết quả."""
+    goods = effective_goods(goods, o)
     gx0, gy0, gz0, gx1, gy1, gz1 = goods
     gw, gd, gh = gx1 - gx0, gy1 - gy0, gz1 - gz0
     ins = active_inserts(o)
@@ -158,7 +178,7 @@ def compute(goods, o):
     short = [n for n, a, b in zip("WDH", inner, req) if a + 0.01 < b]
     return {
         "goods": (gw, gd, gh), "req": req, "inner": inner, "outer": out,
-        "sum": sum(out), "box_inner": box_inner, "ins": ins, "too_small": short,
+        "sum": sum(out), "box_inner": box_inner, "ins": ins, "too_small": short, "goods_bb": goods,
     }
 
 
@@ -189,6 +209,19 @@ def carton_parts(P):
         parts.append({"kind": "arrows", "o": origin, "x": xaxis, "y": yaxis,
                       "s": size, "role": role, "ops": ops or []})
 
+    def tape(bb, name="Băng keo"):
+        if P.get("tape"):
+            parts.append({"kind": "box", "bb": bb, "role": "tape", "name": name, "ops": [], "layer": "tape"})
+
+    def logo(anchor, xaxis, yaxis, h, maxw, align, role="body", ops=None):
+        if P.get("logo"):
+            parts.append({"kind": "logo", "o": anchor, "x": xaxis, "y": yaxis, "h": h, "maxw": maxw,
+                          "align": align, "role": role, "ops": ops or []})
+
+    tw, TT = P.get("tape_w", 48.0), TAPE_T
+    tape_bottom = P.get("tape_bottom", True)
+    lsz = P.get("logo_size", 22.0) / 100.0
+    LEFT = ((0, -1, 0), (0, 0, 1))      # mặt trái, nhìn từ -X
     label = (P.get("label") or "").strip().upper()
 
     def label_h(face_w, face_h, frac=0.22):
@@ -215,13 +248,19 @@ def carton_parts(P):
             _rot((0, 1, 0), (X0 - t, 0, Z1), -ANG_SHORT))
         box((X1 + t - Ls, Y0, Z1, X1 + t, Y1, Z1 + t), "lid", "Cánh ngắn phải",
             _rot((0, 1, 0), (X1 + t, 0, Z1), ANG_SHORT))
+        cy = (Y0 + Y1) / 2
         if kind == "A1":
             Lf = Dout / 2
+            sg = SEAM / 2 if P.get("seam") else 0.0
             ops_f = _rot((1, 0, 0), (0, Y0 - t, Z1 + t), ANG_LONG)
-            box((X0 - t, Y0 - t, Z1 + t, X1 + t, Y0 - t + Lf, Z1 + 2 * t), "lid", "Cánh dài trước", ops_f)
-            box((X0 - t, Y1 + t - Lf, Z1 + t, X1 + t, Y1 + t, Z1 + 2 * t), "lid", "Cánh dài sau",
+            box((X0 - t, Y0 - t, Z1 + t, X1 + t, Y0 - t + Lf - sg, Z1 + 2 * t), "lid", "Cánh dài trước", ops_f)
+            box((X0 - t, Y1 + t - Lf + sg, Z1 + t, X1 + t, Y1 + t, Z1 + 2 * t), "lid", "Cánh dài sau",
                 _rot((1, 0, 0), (0, Y1 + t, Z1 + t), -ANG_LONG))
             ztop = Z1 + 2 * t
+            tail = min(70.0, 0.4 * (ztop - zb))
+            tape((X0 - t, cy - tw / 2, ztop, X1 + t, cy + tw / 2, ztop + TT), "Băng keo nắp")
+            tape((X1 + t, cy - tw / 2, ztop - tail, X1 + t + TT, cy + tw / 2, ztop + TT), "Băng keo nắp – đuôi phải")
+            tape((X0 - t - TT, cy - tw / 2, ztop - tail, X0 - t, cy + tw / 2, ztop + TT), "Băng keo nắp – đuôi trái")
         else:
             Lf = Dout
             box((X0 - t, Y1 + t - Dout, Z1 + t, X1 + t, Y1 + t, Z1 + 2 * t), "lid", "Cánh dài sau (lớp dưới)",
@@ -229,6 +268,14 @@ def carton_parts(P):
             ops_f = _rot((1, 0, 0), (0, Y0 - t, Z1 + 2 * t), ANG_LONG)
             box((X0 - t, Y0 - t, Z1 + 2 * t, X1 + t, Y0 - t + Dout, Z1 + 3 * t), "lid", "Cánh dài trước (lớp trên)", ops_f)
             ztop = Z1 + 3 * t
+            # băng keo vắt qua mép tự do của cánh trên (mép sau)
+            tape((X0 - t, Y1 + t - tw / 2, ztop, X1 + t, Y1 + t + TT, ztop + TT), "Băng keo mép nắp – mặt trên")
+            tape((X0 - t, Y1 + t, ztop - tw / 2, X1 + t, Y1 + t + TT, ztop), "Băng keo mép nắp – mặt sau")
+        if tape_bottom:
+            tail = min(70.0, 0.4 * (ztop - zb))
+            tape((X0 - t, cy - tw / 2, zb - TT, X1 + t, cy + tw / 2, zb), "Băng keo đáy")
+            tape((X1 + t, cy - tw / 2, zb - TT, X1 + t + TT, cy + tw / 2, zb + tail), "Băng keo đáy – đuôi phải")
+            tape((X0 - t - TT, cy - tw / 2, zb - TT, X0 - t, cy + tw / 2, zb + tail), "Băng keo đáy – đuôi trái")
         wall_h = hinge_front - zb
         if label:
             text(label, (cx + 0.12 * Wout, Y0 - t - 0.5, zb + wall_h * 0.5), FRONT[0], FRONT[1],
@@ -239,6 +286,9 @@ def carton_parts(P):
             s = min(Dout * 0.35, wall_h * 0.6)
             arrows((X1 + t + 0.5, (Y0 + Y1) / 2, zb + wall_h * 0.5), RIGHT[0], RIGHT[1], s)
             arrows((X0 - t + s * 0.8, Y0 - t - 0.5, zb + wall_h * 0.5), FRONT[0], FRONT[1], s)
+        m = 0.08 * wall_h
+        logo((X1 + t - 2 * m, Y0 - t - 0.6, zb + m), FRONT[0], FRONT[1], lsz * wall_h, 0.25 * Wout, "BR")
+        logo((X0 - t - 0.6, cy, zb + wall_h * 0.5), LEFT[0], LEFT[1], lsz * 1.3 * wall_h, 0.6 * Dout, "C")
 
     elif kind == "TELE":
         g = TELE_GAP
@@ -252,7 +302,7 @@ def carton_parts(P):
         lx0, ly0, lx1, ly1 = X0 - 2 * t - g, Y0 - 2 * t - g, X1 + 2 * t + g, Y1 + 2 * t + g
         lz0, lz1 = Z1 - Hl, Z1 + t
         gap = max(100.0, 0.15 * (ly1 - ly0))
-        cy, cz = (ly0 + ly1) / 2, (lz0 + lz1) / 2
+        cy, cz = (ly0 + ly1) / 2, (lz0 + lz1) / 2   # cy = tâm theo Y (thân và nắp trùng tâm)
         ops = [("rot", (1, 0, 0), (0, cy, cz), 180.0),
                ("move", (0, (ly1 + gap) - ly0, zb - lz0))]
         box((lx0, ly0, Z1, lx1, ly1, lz1), "lid", "Nắp – mặt trên", ops)
@@ -271,6 +321,16 @@ def carton_parts(P):
             arrows((lx1 + 0.5, (ly0 + ly1) / 2, (lz0 + Z1) / 2), RIGHT[0], RIGHT[1], s, "lid", ops)
             sb = min((Y1 - Y0) * 0.35, (Z1 - zb) * 0.6)
             arrows((X1 + t + 0.5, (Y0 + Y1) / 2, (zb + Z1) / 2), RIGHT[0], RIGHT[1], sb)
+        tail = min(70.0, 0.4 * Hl)
+        for side in (0, 1):     # 2 dải băng keo dọc ở 2 đầu, vắt từ nắp xuống thân
+            xl = lx1 if side else lx0 - TT
+            xb = X1 + t if side else X0 - t - TT
+            tape((xl, cy - tw / 2, lz0, xl + TT, cy + tw / 2, lz0 + tail), "Băng keo nắp – đầu")
+            if lz0 - zb > 5:
+                tape((xb, cy - tw / 2, max(zb, lz0 - tail), xb + TT, cy + tw / 2, lz0), "Băng keo thân – đầu")
+        m = 0.08 * Hl
+        logo((lx1 - 2 * m, ly0 - 0.6, lz0 + m), FRONT[0], FRONT[1], lsz * Hl, 0.25 * Wl, "BR", "lid", ops)
+        logo((lx0 - 0.6, cy, (lz0 + Z1) / 2), LEFT[0], LEFT[1], lsz * 1.3 * Hl, 0.6 * (ly1 - ly0), "C", "lid", ops)
 
     elif kind == "TRAY":
         t2 = 2 * t
@@ -294,11 +354,19 @@ def carton_parts(P):
         if P.get("arrows"):
             s = min(D * 0.35, (Z1 - zb) * 0.6)
             arrows((X1 + t2 + 0.5, (Y0 + Y1) / 2, (zb + Z1) / 2), RIGHT[0], RIGHT[1], s)
+        tail = min(60.0, 0.5 * (Z1 - lip - zb))
+        for xc in (cx - 0.3 * W, cx + 0.3 * W):   # 2 dải băng keo giữ gờ nắp vào vách trước
+            tape((xc - tw / 2, Y0 - 3 * t - TT, Z1 - lip, xc + tw / 2, Y0 - 3 * t, Z1 - lip + 0.6 * lip), "Băng keo gờ nắp")
+            tape((xc - tw / 2, Y0 - t2 - TT, Z1 - lip - tail, xc + tw / 2, Y0 - t2, Z1 - lip), "Băng keo vách trước")
+        fh = (Z1 - lip) - zb
+        m = 0.08 * fh
+        logo((X1 + t2 - 2 * m, Y0 - t2 - 0.6, zb + m), FRONT[0], FRONT[1], lsz * 1.3 * fh, 0.25 * Wout, "BR")
+        logo((X0 - t2 - 0.6, (Y0 + Y1) / 2, (zb + Z1) / 2), LEFT[0], LEFT[1], lsz * 1.3 * (Z1 - zb), 0.6 * D, "C")
     return parts
 
 
 def parts_bbox(parts):
-    bbs = [p["bb"] for p in parts if p["kind"] == "box"]
+    bbs = [p["bb"] for p in parts if p["kind"] == "box" and p["role"] != "tape"]
     return (min(b[0] for b in bbs), min(b[1] for b in bbs), min(b[2] for b in bbs),
             max(b[3] for b in bbs), max(b[4] for b in bbs), max(b[5] for b in bbs))
 
@@ -485,6 +553,8 @@ def dieline(kind, inner, t, lid_ratio=100.0):
 if IN_RHINO:
 
     KRAFT = sd.Color.FromArgb(196, 149, 99)
+    INK = sd.Color.FromArgb(40, 28, 18)        # màu mực in trên thùng
+    BLACK = sd.Color.FromArgb(0, 0, 0)
     MAT_COLORS = {
         "pe": (sd.Color.FromArgb(150, 200, 235), 0.75),
         "frame": (sd.Color.FromArgb(214, 176, 120), 0.0),
@@ -497,6 +567,14 @@ if IN_RHINO:
     def unit_k():
         """Hệ số đổi mm -> đơn vị model."""
         return Rhino.RhinoMath.UnitScale(Rhino.UnitSystem.Millimeters, sc.doc.ModelUnitSystem)
+
+    def all_objects():
+        st = Rhino.DocObjects.ObjectEnumeratorSettings()
+        st.HiddenObjects = True
+        st.LockedObjects = True
+        st.IncludeLights = False
+        st.IncludeGrips = False
+        return list(sc.doc.Objects.GetObjectList(st))
 
     # ---------------- layer / vật liệu ----------------
     def ensure_material(name, color, transparency=0.0):
@@ -512,6 +590,13 @@ if IN_RHINO:
     def ensure_layer(path, color=None, material=None, linetype=None):
         idx = sc.doc.Layers.FindByFullPath(path, -1)
         if idx >= 0:
+            if material is not None or color is not None:      # cập nhật layer cũ
+                lay = sc.doc.Layers[idx]
+                if color is not None:
+                    lay.Color = color
+                if material is not None:
+                    lay.RenderMaterialIndex = material
+                lay.CommitChanges()
             return idx
         parent_id = System.Guid.Empty
         if "::" in path:
@@ -546,18 +631,21 @@ if IN_RHINO:
         return name
 
     # ---------------- thêm object ----------------
-    def add_geo(geo, layer, cid, role, name="", color=None, params=None):
-        attr = Rhino.DocObjects.ObjectAttributes()
-        attr.LayerIndex = layer
+    def _apply_attrs(a, layer, cid, role, name="", color=None, extra=None):
+        a.LayerIndex = layer
         if name:
-            attr.Name = name
-        attr.SetUserString("carton_id", cid)
-        attr.SetUserString("carton_role", role)
-        if params is not None:
-            attr.SetUserString("carton_params", params)
+            a.Name = name
+        a.SetUserString("carton_id", cid)
+        a.SetUserString("carton_role", role)
+        for kk, vv in (extra or {}).items():
+            a.SetUserString(kk, vv)
         if color is not None:
-            attr.ColorSource = Rhino.DocObjects.ObjectColorSource.ColorFromObject
-            attr.ObjectColor = color
+            a.ColorSource = Rhino.DocObjects.ObjectColorSource.ColorFromObject
+            a.ObjectColor = color
+
+    def add_geo(geo, layer, cid, role, name="", color=None, extra=None):
+        attr = Rhino.DocObjects.ObjectAttributes()
+        _apply_attrs(attr, layer, cid, role, name, color, extra)
         if isinstance(geo, rg.Brep):
             return sc.doc.Objects.AddBrep(geo, attr)
         if isinstance(geo, rg.TextEntity):
@@ -566,19 +654,14 @@ if IN_RHINO:
             return sc.doc.Objects.AddHatch(geo, attr)
         if isinstance(geo, rg.Curve):
             return sc.doc.Objects.AddCurve(geo, attr)
-        raise TypeError(str(type(geo)))
+        return sc.doc.Objects.Add(geo, attr)
 
-    def tag(oid, layer, cid, role, color=None):
+    def tag(oid, layer, cid, role, color=None, extra=None):
         obj = sc.doc.Objects.FindId(oid)
         if obj is None:
             return
         a = obj.Attributes.Duplicate()
-        a.LayerIndex = layer
-        a.SetUserString("carton_id", cid)
-        a.SetUserString("carton_role", role)
-        if color is not None:
-            a.ColorSource = Rhino.DocObjects.ObjectColorSource.ColorFromObject
-            a.ObjectColor = color
+        _apply_attrs(a, layer, cid, role, "", color, extra)
         sc.doc.Objects.ModifyAttributes(oid, a, True)
 
     def bb_brep(bb):
@@ -594,12 +677,28 @@ if IN_RHINO:
             x = r * x
         return x
 
+    def lid_xform(ops, k, delta, opening):
+        """Phép biến đổi (đơn vị model) để mở/đóng 1 mảnh nắp, tính cả việc thùng đã bị dời."""
+        T = rg.Transform.Translation(delta)
+        Ti = rg.Transform.Translation(-delta)
+        S = rg.Transform.Scale(rg.Point3d.Origin, k)
+        Si = rg.Transform.Scale(rg.Point3d.Origin, 1.0 / k)
+        x = T * S * ops_xform(ops) * Si * Ti
+        if opening:
+            return x
+        ok, inv = x.TryGetInverse()
+        return inv
+
     def make_text(s, origin, xaxis, yaxis, h):
         pl = rg.Plane(rg.Point3d(*origin), rg.Vector3d(*xaxis), rg.Vector3d(*yaxis))
         te = rg.TextEntity.Create(s, pl, sc.doc.DimStyles.Current, False, 0, 0)
         te.TextHeight = h
         te.Justification = rg.TextJustification.MiddleCenter
         return te
+
+    def solid_pattern():
+        pat = sc.doc.HatchPatterns.FindName("Solid")
+        return pat.Index if pat is not None else 0
 
     def make_arrows(origin, xaxis, yaxis, s):
         """Ký hiệu ISO 780 'hướng lên' – trả về list Hatch."""
@@ -609,48 +708,147 @@ if IN_RHINO:
             shapes.append([(c, 0.5), (c + 0.15, 0.25), (c + 0.05, 0.25), (c + 0.05, -0.2),
                            (c - 0.05, -0.2), (c - 0.05, 0.25), (c - 0.15, 0.25)])
         shapes.append([(-0.38, -0.36), (0.38, -0.36), (0.38, -0.28), (-0.38, -0.28)])
-        pat = sc.doc.HatchPatterns.FindName("Solid")
-        pidx = pat.Index if pat is not None else 0
         out = []
         for sh in shapes:
             pts = [pl.PointAt(u * s, v * s) for u, v in sh]
             pts.append(pts[0])
             crv = rg.PolylineCurve(List[rg.Point3d](pts))
-            hs = rg.Hatch.Create(crv, pidx, 0.0, 1.0, sc.doc.ModelAbsoluteTolerance)
+            hs = rg.Hatch.Create(crv, solid_pattern(), 0.0, 1.0, sc.doc.ModelAbsoluteTolerance)
             if hs:
                 out.extend(list(hs))
         return out
 
-    def realize(part, opened, xf_model):
-        """Tạo geometry (list) cho 1 part 3D, áp phép mở (nếu opened) rồi đổi đơn vị."""
-        x = xf_model * (ops_xform(part["ops"]) if opened else rg.Transform.Identity)
-        k = part["kind"]
-        if k == "box":
-            geos = [bb_brep(part["bb"])]
-        elif k == "text":
-            if part["h"] <= 0:
-                return []
-            geos = [make_text(part["text"], part["o"], part["x"], part["y"], part["h"])]
-        else:
-            geos = make_arrows(part["o"], part["x"], part["y"], part["s"])
+    # ---------------- logo ----------------
+    def load_logo(o):
+        """Chuẩn bị nguồn logo theo tuỳ chọn. Trả về dict hoặc None."""
+        mode = o.get("logo_mode", LOGO_MODES[0])
+        if mode == LOGO_MODES[2]:
+            path = o.get("logo_file") or ""
+            if not path or not System.IO.File.Exists(path):
+                print("Không tìm thấy file logo:", path)
+                return None
+            try:
+                img = sd.Image.FromFile(path)
+                aspect = float(img.Width) / float(img.Height)
+                img.Dispose()
+            except Exception:
+                aspect = 1.0
+            return {"kind": "img", "file": path, "aspect": aspect}
+        if mode != LOGO_MODES[1]:
+            return None
+        ids = sc.sticky.get("TaoThungCarton_logo_ids") or []
+        ids = [i for i in ids if rs.IsObject(i)]
+        if not ids or o.get("logo_reselect"):
+            ids = rs.GetObjects("Chọn LOGO (curve kín / hatch / text, vẽ phẳng ở mặt Top)", 4 | 512 | 65536,
+                                preselect=False, select=False)
+            if not ids:
+                return None
+            sc.sticky["TaoThungCarton_logo_ids"] = [str(i) for i in ids]
+        geos, closed = [], List[rg.Curve]()
+        for i in ids:
+            obj = sc.doc.Objects.FindId(System.Guid(str(i)))
+            if obj is None:
+                continue
+            g = obj.Geometry.Duplicate()
+            if isinstance(g, rg.Curve):
+                if g.IsClosed and g.IsPlanar():
+                    closed.Add(g)
+                else:
+                    geos.append(g)
+            elif isinstance(g, (rg.Hatch, rg.TextEntity)):
+                geos.append(g)
+        if closed.Count:
+            hs = rg.Hatch.Create(closed, solid_pattern(), 0.0, 1.0, sc.doc.ModelAbsoluteTolerance)
+            if hs:
+                geos.extend(list(hs))
+        if not geos:
+            print("Logo: không có curve kín / hatch / text hợp lệ (block hãy Explode trước).")
+            return None
+        xs, ys, zs = [], [], []
         for g in geos:
-            g.Transform(x)
-        return geos
+            b = g.GetBoundingBox(True)
+            xs += [b.Min.X, b.Max.X]; ys += [b.Min.Y, b.Max.Y]; zs += [b.Min.Z, b.Max.Z]
+        w, h = max(xs) - min(xs), max(ys) - min(ys)
+        if w <= 0 or h <= 0:
+            return None
+        center = rg.Point3d((max(xs) + min(xs)) / 2, (max(ys) + min(ys)) / 2, (max(zs) + min(zs)) / 2)
+        return {"kind": "geo", "geos": geos, "center": center, "w": w, "h": h}
 
-    # ---------------- dựng thùng ----------------
-    def build_carton(P, opened, xf_model, layers, cid, role_filter=None, params_json=None, role_override=None):
-        ids = []
+    def place_logo(slot, src, xf, k):
+        """Trả về list (geometry hoặc ('pic', plane, w, h)) đã đặt lên mặt thùng (đơn vị model)."""
+        if src["kind"] == "geo":
+            bw, bh = src["w"] / k, src["h"] / k
+        else:
+            bw, bh = src["aspect"], 1.0
+        f = min(slot["h"] / bh, slot["maxw"] / bw)
+        w_mm, h_mm = bw * f, bh * f
+        o = rg.Point3d(*slot["o"])
+        xa, ya = rg.Vector3d(*slot["x"]), rg.Vector3d(*slot["y"])
+        c = o - xa * (w_mm / 2) + ya * (h_mm / 2) if slot["align"] == "BR" else o
+        cm = xf * c
+        xm, ym = xf * xa, xf * ya
+        xm, ym = xm / xm.Length, ym / ym.Length
+        w_m, h_m = w_mm * k, h_mm * k
+        if src["kind"] == "geo":
+            src_pl = rg.Plane(src["center"], rg.Vector3d.XAxis, rg.Vector3d.YAxis)
+            T = rg.Transform.PlaneToPlane(src_pl, rg.Plane(cm, xm, ym)) * \
+                rg.Transform.Scale(src["center"], w_m / src["w"])
+            out = []
+            for g in src["geos"]:
+                d = g.Duplicate()
+                d.Transform(T)
+                out.append(d)
+            return out
+        corner = cm - xm * (w_m / 2) - ym * (h_m / 2)
+        return [("pic", rg.Plane(corner, xm, ym), w_m, h_m)]
+
+    # ---------------- dựng thùng (luôn dựng ở trạng thái ĐÓNG) ----------------
+    def build_carton(P, xf_model, layers, cid, k, logo_src=None, role_filter=None,
+                     params_json=None, role_override=None):
+        """Trả về list (id, role_gốc)."""
+        out = []
         for part in carton_parts(P):
             if role_filter and part["role"] not in role_filter:
                 continue
             role = role_override or part["role"]
-            is_print = part["kind"] != "box"
-            layer = layers["print"] if is_print else layers["carton"]
-            color = sd.Color.FromArgb(40, 28, 18) if is_print else None
-            for g in realize(part, opened, xf_model):
-                ids.append(add_geo(g, layer, cid, role, part.get("name", ""), color,
-                                   params_json if part["role"] == "floor" else None))
-        return ids
+            extra = {}
+            if part["role"] == "lid" and not role_override:
+                extra["carton_ops"] = json.dumps(part["ops"])
+            if part["role"] == "floor" and params_json and not role_override:
+                extra["carton_params"] = params_json
+            kind = part["kind"]
+            if kind == "box":
+                layer = layers["tape"] if part.get("layer") == "tape" else layers["carton"]
+                b = bb_brep(part["bb"])
+                b.Transform(xf_model)
+                out.append((add_geo(b, layer, cid, role, part["name"], None, extra), part["role"]))
+                continue
+            if kind == "text":
+                if part["h"] <= 0:
+                    continue
+                geos = [make_text(part["text"], part["o"], part["x"], part["y"], part["h"])]
+            elif kind == "arrows":
+                geos = make_arrows(part["o"], part["x"], part["y"], part["s"])
+            else:   # logo
+                if logo_src is None:
+                    continue
+                for g in place_logo(part, logo_src, xf_model, k):
+                    if isinstance(g, tuple):
+                        try:
+                            pid = rs.AddPictureFrame(g[1], logo_src["file"], g[2], g[3])
+                        except Exception as ex:
+                            print("Không chèn được ảnh logo:", ex)
+                            pid = None
+                        if pid:
+                            tag(pid, layers["print"], cid, role, None, extra)
+                            out.append((pid, part["role"]))
+                    else:
+                        out.append((add_geo(g, layers["print"], cid, role, "Logo", INK, extra), part["role"]))
+                continue
+            for g in geos:
+                g.Transform(xf_model)
+                out.append((add_geo(g, layers["print"], cid, role, "", INK, extra), part["role"]))
+        return out
 
     def build_inserts(goods, ins, layers, cid, k):
         ids = []
@@ -667,8 +865,30 @@ if IN_RHINO:
                 ids.append(add_geo(b, layers["ins_" + part["mat"]], cid, "insert", part["name"]))
         return ids
 
+    def apply_state(objs, opening, k, delta):
+        """objs: list RhinoObject của 1 thùng. Xoay các mảnh nắp, ẩn/hiện băng keo."""
+        for ob in objs:
+            role = ob.Attributes.GetUserString("carton_role")
+            if role == "lid":
+                ops = json.loads(ob.Attributes.GetUserString("carton_ops") or "[]")
+                if ops:
+                    sc.doc.Objects.Transform(ob.Id, lid_xform(ops, k, delta, opening), True)
+            elif role == "tape":
+                if opening:
+                    sc.doc.Objects.Hide(ob.Id, True)
+                else:
+                    sc.doc.Objects.Show(ob.Id, True)
+
     def find_carton(cid):
-        return [o for o in sc.doc.Objects if o.Attributes.GetUserString("carton_id") == cid]
+        return [o for o in all_objects() if o.Attributes.GetUserString("carton_id") == cid]
+
+    def load_params(floor_obj):
+        return json.loads(floor_obj.Attributes.GetUserString("carton_params"))
+
+    def save_params(floor_obj, params):
+        a = floor_obj.Attributes.Duplicate()
+        a.SetUserString("carton_params", json.dumps(params))
+        sc.doc.Objects.ModifyAttributes(floor_obj.Id, a, True)
 
     # ---------------- đóng / mở thùng đã tạo ----------------
     def toggle(cid):
@@ -677,33 +897,41 @@ if IN_RHINO:
         if not floor:
             print("Không tìm thấy dữ liệu thùng (thiếu mảnh đáy).")
             return
-        params = json.loads(floor[0].Attributes.GetUserString("carton_params"))
+        params = load_params(floor[0])
         P = params["P"]
-        opened = not params["opened"]
+        target_open = not params["opened"]
         k = unit_k()
         bb = floor[0].Geometry.GetBoundingBox(True)
         m0 = params["floor_min"]
         delta = rg.Vector3d(bb.Min.X - m0[0], bb.Min.Y - m0[1], bb.Min.Z - m0[2])
-        xf = rg.Transform.Translation(delta) * rg.Transform.Scale(rg.Point3d.Origin, k)
-        lid_objs = [o for o in objs if o.Attributes.GetUserString("carton_role") == "lid"]
-        layers = {"carton": params["layer_carton"], "print": params["layer_print"]}
-        for lk in ("carton", "print"):
-            layers[lk] = sc.doc.Layers.FindByFullPath(layers[lk], -1)
-            if layers[lk] < 0:
-                layers[lk] = sc.doc.Layers.CurrentLayerIndex
         rs.EnableRedraw(False)
-        for o in lid_objs:
-            sc.doc.Objects.Delete(o, True)
-        new_ids = build_carton(P, opened, xf, layers, cid, role_filter=("lid",))
-        grp = params.get("group")
-        if grp and rs.IsGroup(grp):
-            rs.AddObjectsToGroup(new_ids, grp)
-        params["opened"] = opened
-        a = floor[0].Attributes.Duplicate()
-        a.SetUserString("carton_params", json.dumps(params))
-        sc.doc.Objects.ModifyAttributes(floor[0].Id, a, True)
-        rs.EnableRedraw(True)
-        print("%s: đã %s nắp." % (params.get("name", "Thùng"), "MỞ" if opened else "ĐÓNG"))
+        try:
+            lids = [o for o in objs if o.Attributes.GetUserString("carton_role") == "lid"]
+            legacy = params.get("v") != 2 or any(not o.Attributes.GetUserString("carton_ops") for o in lids)
+            if legacy:
+                # thùng tạo bằng bản script cũ: dựng lại nắp ở trạng thái đóng
+                layers = {}
+                for lk, key in (("carton", "layer_carton"), ("print", "layer_print"), ("tape", "layer_tape")):
+                    li = sc.doc.Layers.FindByFullPath(params.get(key, ""), -1)
+                    layers[lk] = li if li >= 0 else sc.doc.Layers.CurrentLayerIndex
+                for o in lids:
+                    sc.doc.Objects.Delete(o, True)
+                xf = rg.Transform.Translation(delta) * rg.Transform.Scale(rg.Point3d.Origin, k)
+                new = build_carton(P, xf, layers, cid, k, role_filter=("lid",))
+                grp = params.get("group")
+                if grp and rs.IsGroup(grp):
+                    rs.AddObjectsToGroup([i for i, _ in new], grp)
+                params["v"] = 2
+                objs = find_carton(cid)
+                if target_open:
+                    apply_state(objs, True, k, delta)
+            else:
+                apply_state(objs, target_open, k, delta)
+            params["opened"] = target_open
+            save_params(floor[0], params)
+        finally:
+            rs.EnableRedraw(True)
+        print("%s: đã %s nắp." % (params.get("name", "Thùng"), "MỞ" if target_open else "ĐÓNG"))
 
     # =================================================================
     #  HỘP THOẠI
@@ -753,9 +981,19 @@ if IN_RHINO:
         l.Padding = drawing.Padding(6)
         return l
 
+    def _row3(a, b, c):
+        s = forms.StackLayout()
+        s.Orientation = forms.Orientation.Horizontal
+        s.Spacing = 4
+        for x in (a, b, c):
+            s.Items.Add(forms.StackLayoutItem(x))
+        return s
+
     def show_dialog(goods, o):
-        """Trả về dict tuỳ chọn hoặc None nếu huỷ."""
-        gw, gd, gh = goods[3] - goods[0], goods[4] - goods[1], goods[5] - goods[2]
+        """goods: bbox đo được (mm). Trả về dict tuỳ chọn hoặc None nếu huỷ."""
+        mw, md, mh = goods[3] - goods[0], goods[4] - goods[1], goods[5] - goods[2]
+        if o.get("goods_auto", True) or min(o["goods"]) <= 0:
+            o["goods"] = [round(mw, 1), round(md, 1), round(mh, 1)]
         busy = [False]
         ok = [False]
 
@@ -764,6 +1002,10 @@ if IN_RHINO:
         dlg.Resizable = True
 
         # ---- cột trái: hàng & thùng
+        cb_gauto = _check("Theo kích thước đo của group", o.get("goods_auto", True))
+        st_gw = _stepper(o["goods"][0], 1, 100000, 0, 5)
+        st_gd = _stepper(o["goods"][1], 1, 100000, 0, 5)
+        st_gh = _stepper(o["goods"][2], 1, 100000, 0, 5)
         tb_name = forms.TextBox(); tb_name.Text = o["name"]
         dd_cat = _dropdown(CATEGORIES, CATEGORIES.index(o["category"]) if o["category"] in CATEGORIES else len(CATEGORIES) - 1)
         dd_kind = _dropdown([BOX_NAME[k] for k in BOX_KEYS], BOX_KEYS.index(o["kind"]))
@@ -781,7 +1023,10 @@ if IN_RHINO:
         st_h = _stepper(o["inner"][2], 1, 100000)
 
         L = _layout()
-        L.AddRow(_label("Group hàng (W×D×H):"), _label("%d × %d × %d mm" % (round(gw), round(gd), round(gh)), True))
+        L.AddRow(_label("Group hàng đo được:"), _label("%d × %d × %d mm" % (round(mw), round(md), round(mh)), True))
+        L.AddRow(cb_gauto)
+        L.AddRow(_label("Hàng dùng tính W×D×H:"), _row3(st_gw, st_gd, st_gh))
+        L.AddRow(_label("(bỏ tick để nhập, vd. đệm ép xẹp)"))
         L.AddRow(_label("Tên packing:"), tb_name)
         L.AddRow(_label("Nhóm hàng:"), dd_cat)
         L.AddRow(_label("Loại thùng:"), dd_kind)
@@ -793,12 +1038,10 @@ if IN_RHINO:
         L.AddRow(_label("Khe hở trên / dưới (mm):"), st_ct)
         L.AddRow(_label("Cao nắp âm dương (% cao):"), st_lid)
         L.AddRow(cb_auto)
-        L.AddRow(_label("Lọt lòng W (mm):"), st_w)
-        L.AddRow(_label("Lọt lòng D (mm):"), st_d)
-        L.AddRow(_label("Lọt lòng H (mm):"), st_h)
+        L.AddRow(_label("Lọt lòng W×D×H (mm):"), _row3(st_w, st_d, st_h))
         left = _group("Hàng & thùng", L)
 
-        # ---- cột phải: chèn lót + thể hiện
+        # ---- cột giữa: chèn lót + thể hiện
         cb_ins = _check("Dùng vật liệu chèn lót", o["use_inserts"])
         ins_cb, ins_st = {}, {}
         R1 = _layout()
@@ -814,8 +1057,6 @@ if IN_RHINO:
         cb_twin = _check("Thêm 1 thùng đã đóng bên cạnh", o["twin"])
         cb_dims = _check("Đường kích thước", o["dims"])
         cb_notes = _check("Ghi chú thông số (như bảng PACKING)", o["notes"])
-        tb_label = forms.TextBox(); tb_label.Text = o["label"]
-        cb_arrows = _check("In ký hiệu ↑↑ hướng lên", o["arrows"])
         st_limit = _stepper(o["limit"], 0, 100000, 0, 10)
         cb_die = _check("Vẽ bản trải phẳng (dieline)", o["dieline"])
         cb_dwg = _check("Xuất dieline ra AutoCAD (.dwg)", o["dwg"])
@@ -824,19 +1065,46 @@ if IN_RHINO:
         R2.AddRow(cb_twin)
         R2.AddRow(cb_dims)
         R2.AddRow(cb_notes)
-        R2.AddRow(_label("Chữ in trên thùng:"), tb_label)
-        R2.AddRow(cb_arrows)
         R2.AddRow(_label("Giới hạn tổng 3 chiều (mm):"), st_limit)
         R2.AddRow(cb_die)
         R2.AddRow(cb_dwg)
         right2 = _group("Thể hiện", R2)
 
-        RC = forms.DynamicLayout()
-        RC.Spacing = drawing.Size(6, 6)
-        RC.Add(right1)
-        RC.Add(right2)
+        # ---- cột phải: nắp, băng keo, in ấn, logo
+        cb_seam = _check("Rãnh nối giữa 2 cánh nắp (A1)", o["seam"])
+        cb_tape = _check("Dán băng keo khi đóng nắp", o["tape"])
+        cb_tbot = _check("Dán cả đáy", o["tape_bottom"])
+        tape_names = [n for n, _, _ in TAPE_COLORS]
+        dd_tcol = _dropdown(tape_names, tape_names.index(o["tape_color"]) if o["tape_color"] in tape_names else 0)
+        st_tw = _stepper(o["tape_w"], 10, 150, 0, 1)
+        tb_label = forms.TextBox(); tb_label.Text = o["label"]
+        cb_arrows = _check("In ký hiệu ↑↑ hướng lên", o["arrows"])
+        dd_logo = _dropdown(LOGO_MODES, LOGO_MODES.index(o["logo_mode"]) if o["logo_mode"] in LOGO_MODES else 0)
+        bt_file = forms.Button(); bt_file.Text = "Chọn file ảnh..."
+        lb_logo = _label("", width=250)
+        cb_resel = _check("Chọn lại logo trong file", o.get("logo_reselect", False))
+        st_lsz = _stepper(o["logo_size"], 5, 80, 0, 1)
+        R3 = _layout()
+        R3.AddRow(cb_seam)
+        R3.AddRow(cb_tape)
+        R3.AddRow(cb_tbot)
+        R3.AddRow(_label("Màu băng keo:"), dd_tcol)
+        R3.AddRow(_label("Bản rộng băng keo (mm):"), st_tw)
+        R3.AddRow(_label("Chữ in trên thùng:"), tb_label)
+        R3.AddRow(cb_arrows)
+        R3.AddRow(_label("Logo:"), dd_logo)
+        R3.AddRow(bt_file)
+        R3.AddRow(cb_resel)
+        R3.AddRow(lb_logo)
+        R3.AddRow(_label("Cao logo (% cao vách):"), st_lsz)
+        right3 = _group("Nắp, băng keo & in ấn", R3)
 
-        lb_sum = _label("", width=700)
+        MC = forms.DynamicLayout()
+        MC.Spacing = drawing.Size(6, 6)
+        MC.Add(right1)
+        MC.Add(right2)
+
+        lb_sum = _label("", width=900)
         bt_ok = forms.Button(); bt_ok.Text = "Tạo thùng"
         bt_cancel = forms.Button(); bt_cancel.Text = "Huỷ"
         btns = forms.StackLayout()
@@ -850,7 +1118,8 @@ if IN_RHINO:
         main.Padding = drawing.Padding(10)
         main.BeginHorizontal()
         main.Add(left)
-        main.Add(RC)
+        main.Add(MC)
+        main.Add(right3)
         main.EndHorizontal()
         main.Add(lb_sum)
         main.Add(btns)
@@ -858,8 +1127,15 @@ if IN_RHINO:
         dlg.DefaultButton = bt_ok
         dlg.AbortButton = bt_cancel
 
+        def cur_goods():
+            if bool(cb_gauto.Checked):
+                return (mw, md, mh)
+            return (st_gw.Value, st_gd.Value, st_gh.Value)
+
         # ---- đọc / cập nhật
         def read():
+            o["goods_auto"] = bool(cb_gauto.Checked)
+            o["goods"] = [st_gw.Value, st_gd.Value, st_gh.Value]
             o["name"] = tb_name.Text.strip()
             o["category"] = CATEGORIES[max(0, dd_cat.SelectedIndex)]
             o["kind"] = BOX_KEYS[max(0, dd_kind.SelectedIndex)]
@@ -874,12 +1150,19 @@ if IN_RHINO:
                 o["inserts_t"][key] = ins_st[key].Value
             o["state"] = "open" if dd_state.SelectedIndex == 1 else "closed"
             o["twin"], o["dims"], o["notes"] = bool(cb_twin.Checked), bool(cb_dims.Checked), bool(cb_notes.Checked)
-            o["label"] = tb_label.Text
-            o["arrows"] = bool(cb_arrows.Checked)
             o["limit"] = st_limit.Value
             o["dieline"], o["dwg"] = bool(cb_die.Checked), bool(cb_dwg.Checked)
+            o["seam"], o["tape"], o["tape_bottom"] = bool(cb_seam.Checked), bool(cb_tape.Checked), bool(cb_tbot.Checked)
+            o["tape_color"] = tape_names[max(0, dd_tcol.SelectedIndex)]
+            o["tape_w"] = st_tw.Value
+            o["label"] = tb_label.Text
+            o["arrows"] = bool(cb_arrows.Checked)
+            o["logo_mode"] = LOGO_MODES[max(0, dd_logo.SelectedIndex)]
+            o["logo_reselect"] = bool(cb_resel.Checked)
+            o["logo_size"] = st_lsz.Value
 
         def refresh_rec():
+            gw, gd, gh = cur_goods()
             kind, ins, why = recommend(CATEGORIES[max(0, dd_cat.SelectedIndex)], gw, gd, gh)
             sel = dd_kind.SelectedIndex
             dd_kind.Items.Clear()
@@ -908,16 +1191,35 @@ if IN_RHINO:
             busy[0] = True
             try:
                 read()
+                if o["goods_auto"]:
+                    st_gw.Value, st_gd.Value, st_gh.Value = round(mw, 1), round(md, 1), round(mh, 1)
+                for s in (st_gw, st_gd, st_gh):
+                    s.Enabled = not o["goods_auto"]
                 r = compute(goods, o)
                 if o["auto_inner"]:
                     st_w.Value, st_d.Value, st_h.Value = [round(v, 1) for v in r["req"]]
                 for s in (st_w, st_d, st_h):
                     s.Enabled = not o["auto_inner"]
                 st_lid.Enabled = o["kind"] == "TELE"
+                cb_seam.Enabled = o["kind"] == "A1"
+                for c in (cb_tbot, dd_tcol, st_tw):
+                    c.Enabled = o["tape"]
                 for key in ins_cb:
                     ins_cb[key].Enabled = o["use_inserts"]
                     ins_st[key].Enabled = o["use_inserts"]
                 cb_dwg.Enabled = o["dieline"]
+                lm = o["logo_mode"]
+                bt_file.Enabled = lm == LOGO_MODES[2]
+                n_prev = len([i for i in (sc.sticky.get("TaoThungCarton_logo_ids") or []) if rs.IsObject(i)])
+                cb_resel.Enabled = lm == LOGO_MODES[1] and n_prev > 0
+                st_lsz.Enabled = lm != LOGO_MODES[0]
+                if lm == LOGO_MODES[1]:
+                    lb_logo.Text = ("Dùng lại logo đã chọn (%d đối tượng)." % n_prev) if n_prev and not o["logo_reselect"] \
+                        else "Sẽ hỏi chọn logo sau khi bấm Tạo thùng."
+                elif lm == LOGO_MODES[2]:
+                    lb_logo.Text = o["logo_file"] or "(chưa chọn file)"
+                else:
+                    lb_logo.Text = ""
                 W, D, H = r["inner"]
                 ow, od, oh = r["outer"]
                 lim = o["limit"]
@@ -940,7 +1242,7 @@ if IN_RHINO:
         def on_board(*_):
             bt = dict(BOARDS).get(board_names[max(0, dd_board.SelectedIndex)])
             if bt is not None:
-                st_t.Value = bt      # kích hoạt update()
+                st_t.Value = bt
             update()
 
         def on_cat(*_):
@@ -951,6 +1253,14 @@ if IN_RHINO:
             busy[0] = False
             update()
 
+        def on_file(*_):
+            fd = forms.OpenFileDialog()
+            fd.Title = "Chọn file ảnh logo"
+            fd.Filters.Add(forms.FileFilter("Ảnh (PNG, JPG, BMP)", ".png", ".jpg", ".jpeg", ".bmp"))
+            if fd.ShowDialog(dlg) == forms.DialogResult.Ok:
+                o["logo_file"] = fd.FileName
+            update()
+
         def on_ok(*_):
             read()
             ok[0] = True
@@ -959,15 +1269,18 @@ if IN_RHINO:
         def on_cancel(*_):
             dlg.Close()
 
-        for s in [st_t, st_cs, st_ct, st_lid, st_w, st_d, st_h, st_limit] + list(ins_st.values()):
+        for s in [st_gw, st_gd, st_gh, st_t, st_cs, st_ct, st_lid, st_w, st_d, st_h, st_limit, st_tw, st_lsz] \
+                + list(ins_st.values()):
             s.ValueChanged += update
-        for c in [cb_auto, cb_ins, cb_twin, cb_dims, cb_notes, cb_arrows, cb_die, cb_dwg] + list(ins_cb.values()):
+        for c in [cb_gauto, cb_auto, cb_ins, cb_twin, cb_dims, cb_notes, cb_arrows, cb_die, cb_dwg,
+                  cb_seam, cb_tape, cb_tbot, cb_resel] + list(ins_cb.values()):
             c.CheckedChanged += update
-        dd_board.SelectedIndexChanged += on_board
-        for d in [dd_kind, dd_state]:
+        for d in [dd_kind, dd_state, dd_tcol, dd_logo]:
             d.SelectedIndexChanged += update
+        dd_board.SelectedIndexChanged += on_board
         dd_cat.SelectedIndexChanged += on_cat
         bt_rec.Click += apply_rec
+        bt_file.Click += on_file
         bt_ok.Click += on_ok
         bt_cancel.Click += on_cancel
 
@@ -1010,7 +1323,7 @@ if IN_RHINO:
         last = sc.sticky.get("TaoThungCarton_last")
         if last:
             for key in o:
-                if key in last and key not in ("name", "label", "inner"):
+                if key in last and key not in ("name", "label", "inner", "goods", "goods_auto", "logo_reselect"):
                     o[key] = last[key]
         else:
             o["_first"] = True
@@ -1027,17 +1340,26 @@ if IN_RHINO:
         if r["too_small"]:
             if rs.MessageBox("Lọt lòng nhỏ hơn hàng theo chiều %s. Vẫn tạo?" % ", ".join(r["too_small"]), 4 | 48) != 6:
                 return
+        logo_src = load_logo(o)
 
         P = {"kind": o["kind"], "t": o["t"], "box_inner": r["box_inner"], "lid_ratio": o["lid_ratio"],
-             "label": o["label"], "arrows": o["arrows"]}
+             "label": o["label"], "arrows": o["arrows"], "seam": o["seam"],
+             "tape": o["tape"], "tape_bottom": o["tape_bottom"], "tape_w": o["tape_w"],
+             "logo": logo_src is not None, "logo_size": o["logo_size"]}
         base = "Packing::" + name
         mk = ensure_material("Carton kraft", KRAFT)
+        m_black = ensure_material("Den - kich thuoc", BLACK)
+        m_ink = ensure_material("Muc in thung", INK)
+        tcol = [c for c in TAPE_COLORS if c[0] == o["tape_color"]] or [TAPE_COLORS[0]]
+        tc = sd.Color.FromArgb(*tcol[0][1])
+        m_tape = ensure_material("Bang keo - " + tcol[0][0], tc, tcol[0][2])
         layers = {
             "carton": ensure_layer(base + "::Carton", KRAFT, mk),
-            "print": ensure_layer(base + "::In tren thung", sd.Color.FromArgb(40, 28, 18)),
+            "print": ensure_layer(base + "::In tren thung", INK, m_ink),
+            "tape": ensure_layer(base + "::Bang keo", tc, m_tape),
             "twin": ensure_layer(base + "::Thung da dong", KRAFT, mk),
-            "dims": ensure_layer(base + "::Kich thuoc", sd.Color.FromArgb(30, 30, 30)),
-            "notes": ensure_layer(base + "::Ghi chu", sd.Color.FromArgb(30, 30, 30)),
+            "dims": ensure_layer(base + "::Kich thuoc", BLACK, m_black),
+            "notes": ensure_layer(base + "::Ghi chu", BLACK, m_black),
         }
         for key, (col, tr) in MAT_COLORS.items():
             if key in r["ins"]:
@@ -1049,19 +1371,23 @@ if IN_RHINO:
         opened = o["state"] == "open"
         rs.EnableRedraw(False)
         try:
-            params = {"P": P, "opened": opened, "name": name,
-                      "layer_carton": base + "::Carton", "layer_print": base + "::In tren thung"}
             fl = [p for p in carton_parts(P) if p["role"] == "floor"][0]["bb"]
-            params["floor_min"] = [fl[0] * k, fl[1] * k, fl[2] * k]
-            pj = json.dumps(params)
+            params = {"v": 2, "P": P, "opened": False, "name": name,
+                      "layer_carton": base + "::Carton", "layer_print": base + "::In tren thung",
+                      "layer_tape": base + "::Bang keo",
+                      "floor_min": [fl[0] * k, fl[1] * k, fl[2] * k]}
 
-            ids = build_carton(P, opened, S, layers, cid, params_json=pj)
-            ids += build_inserts(goods, r["ins"], layers, cid, k)
+            built = build_carton(P, S, layers, cid, k, logo_src, params_json=json.dumps(params))
+            ids = [i for i, _ in built]
+            ids += build_inserts(r["goods_bb"], r["ins"], layers, cid, k)
             grp = new_group(name + " - thung")
             rs.AddObjectsToGroup(ids, grp)
             params["group"] = grp
-            floor_obj = [i for i in ids if rs.GetUserText(i, "carton_role") == "floor"][0]
-            rs.SetUserText(floor_obj, "carton_params", json.dumps(params))
+            floor_obj = sc.doc.Objects.FindId([i for i, role in built if role == "floor"][0])
+            if opened:
+                apply_state(find_carton(cid), True, k, rg.Vector3d.Zero)
+            params["opened"] = opened
+            save_params(floor_obj, params)
 
             ob = parts_bbox(carton_parts(P))          # phủ bì (mm, trạng thái đóng)
             Dout = ob[4] - ob[1]
@@ -1069,12 +1395,14 @@ if IN_RHINO:
 
             if o["twin"]:
                 gap = max(150.0, 0.25 * Dout)
-                parts_lid_extent = 0.0
+                ext = 0.0
                 if opened and o["kind"] in ("A1", "FOL"):
-                    parts_lid_extent = Dout / 2 if o["kind"] == "A1" else Dout
-                move = rg.Transform.Translation(rg.Vector3d(0, -(Dout + gap + parts_lid_extent) * k, 0))
-                twin_layers = {"carton": layers["twin"], "print": layers["print"]}
-                tids = build_carton(P, False, move * S, twin_layers, cid + "-twin", role_override="twin")
+                    ext = Dout / 2 if o["kind"] == "A1" else Dout
+                move = rg.Transform.Translation(rg.Vector3d(0, -(Dout + gap + ext) * k, 0))
+                twin_layers = dict(layers)
+                twin_layers["carton"] = layers["twin"]
+                tids = [i for i, _ in build_carton(P, move * S, twin_layers, cid + "-twin", k, logo_src,
+                                                   role_override="twin")]
                 rs.AddObjectsToGroup(tids, new_group(name + " - thung da dong"))
                 all3d += tids
 
@@ -1091,7 +1419,7 @@ if IN_RHINO:
                     try:
                         did = rs.AddAlignedDimension(P3(*a), P3(*b), P3(*c), style)
                         if did:
-                            tag(did, layers["dims"], cid, "dim")
+                            tag(did, layers["dims"], cid, "dim", BLACK)
                     except Exception as ex:
                         print("Không tạo được đường kích thước:", ex)
 
@@ -1107,10 +1435,16 @@ if IN_RHINO:
                 if lim > 0:
                     verdict = (" < %d MM" % lim) if r["sum"] <= lim else (" > %d MM (VƯỢT GIỚI HẠN)" % lim)
                 ins_txt = ", ".join("%s %gmm" % (INSERT_NAME[kk], v) for kk, v in r["ins"].items()) or "Không"
+                gw, gd, gh = r["goods"]
+                goods_txt = "Hàng: %d x %d x %d MM" % (round(gw), round(gd), round(gh))
+                if not o["goods_auto"]:
+                    goods_txt += " (đo group: %d x %d x %d)" % (round(goods[3] - goods[0]), round(goods[4] - goods[1]),
+                                                                 round(goods[5] - goods[2]))
                 lines = [
                     "SIZE : W%d x D%d x H%d MM" % (round(ow), round(od), round(oh)),
                     "%d+%d+%d = %d%s" % (round(ow), round(od), round(oh), round(r["sum"]), verdict),
                     "Lọt lòng: %d x %d x %d MM" % tuple(round(v) for v in r["inner"]),
+                    goods_txt,
                     "Thùng: %s · Bìa %s %gmm" % (BOX_NAME[o["kind"]], o["board"], o["t"]),
                     "Nhóm hàng: %s · Chèn lót: %s" % (o["category"], ins_txt),
                 ]
@@ -1118,10 +1452,9 @@ if IN_RHINO:
                     lines.append("Phôi %s: %d x %d MM (%.2f m²)" % (bl["name"], round(bl["size"][0]),
                                                                     round(bl["size"][1]), bl["area"]))
                 xs = bball[0].X
-                ys = bball[0].Y - th * 3 * k
+                y = bball[0].Y - th * 3 * k
                 zs = bball[0].Z
-                rows = [(name, th * 1.5, sd.Color.FromArgb(200, 30, 30))] + [(s, th, None) for s in lines]
-                y = ys
+                rows = [(name, th * 1.5, sd.Color.FromArgb(200, 30, 30))] + [(s, th, BLACK) for s in lines]
                 for s, h, col in rows:
                     te = rg.TextEntity.Create(s, rg.Plane(rg.Point3d(xs, y, zs), rg.Vector3d.ZAxis),
                                               sc.doc.DimStyles.Current, False, 0, 0)
@@ -1147,7 +1480,7 @@ if IN_RHINO:
             return []
         L_cut = ensure_layer(base + "::Dieline::Cat", sd.Color.FromArgb(220, 30, 30))
         L_crs = ensure_layer(base + "::Dieline::Can gap", sd.Color.FromArgb(30, 90, 200), linetype="Dashed")
-        L_txt = ensure_layer(base + "::Dieline::Chu", sd.Color.FromArgb(40, 40, 40))
+        L_txt = ensure_layer(base + "::Dieline::Chu", BLACK, ensure_material("Den - kich thuoc", BLACK))
         span = max(bball[1].X - bball[0].X, bball[3].Y - bball[0].Y)
         ox = bball[1].X + max(300.0 * k, 0.15 * span)
         oy, oz = bball[0].Y, bball[0].Z
@@ -1181,7 +1514,7 @@ if IN_RHINO:
                 for a, b, c in [((u0, 0), (u0 + w, 0), (u0, -fs * 3)), ((u0 + w, 0), (u0 + w, h), (u0 + w + fs * 3, 0))]:
                     did = rs.AddAlignedDimension(P(*a), P(*b), P(*c), style)
                     if did:
-                        tag(did, L_txt, cid, "dieline")
+                        tag(did, L_txt, cid, "dieline", BLACK)
                         ids.append(did)
             except Exception as ex:
                 print("Không tạo được kích thước dieline:", ex)

@@ -18,8 +18,27 @@ Script: `TaoThungCarton.py` (Python 3, Rhino 8 trên Windows).
    - Dòng tổng kết bên dưới cho biết phủ bì và tổng 3 chiều có vượt giới hạn hay không.
 3. Bấm **Tạo thùng**. Thùng được dựng bao quanh hàng, đáy thùng nằm ngay dưới đáy group hàng, hàng giữ nguyên vị trí.
 
+## Kích thước group hàng
+Mặc định script dùng kích thước đo được của group. Với hàng có thể ép (đệm, nệm) thì bỏ tick *Theo kích thước đo của group* rồi nhập W×D×H thực tế khi đóng gói. Script giữ tâm hàng và đáy hàng như group thật, nên thùng có thể nhỏ hơn mô hình đệm (đệm sẽ "lòi" ra ngoài thùng trong mô hình, đúng với thực tế là đệm bị ép).
+
+## Rãnh nắp & băng keo
+- **Rãnh nối** (thùng A1): 2 cánh dài khi đóng chừa khe 4 mm ở giữa, nhìn thấy rõ đường nối.
+- **Băng keo** (chỉ hiện khi ĐÓNG nắp, tự ẩn khi mở). Chọn được màu (Nâu / Trong suốt / Trắng), bản rộng, và có dán cả đáy hay không.
+  - A1: dải dọc đường nối, có đuôi gập xuống 2 đầu thùng.
+  - Cánh chồng kín: dải vắt qua mép tự do của cánh trên.
+  - Âm dương: 2 dải ở 2 đầu, nối nắp với thân.
+  - Khay nắp liền: 2 dải giữ gờ nắp vào vách trước.
+
+## Logo
+Script **không có sẵn logo** nào. Bạn dùng file logo chính thức của khách hàng theo 1 trong 2 cách:
+1. **Đối tượng trong file**: import logo dạng vector (AI/DXF/DWG/PDF) vào Rhino, đặt phẳng ở mặt Top, Explode nếu là block. Chọn *Logo: Đối tượng trong file*; sau khi bấm *Tạo thùng*, script hỏi chọn các curve/hatch/text của logo. Curve kín được tô đặc. Lần sau script tự dùng lại logo đã chọn (tick *Chọn lại logo* để đổi).
+2. **File ảnh** PNG/JPG: bấm *Chọn file ảnh...*. Logo được chèn dạng Picture.
+
+Logo được in một màu (màu mực như chữ trên thùng), đặt nhỏ ở góc dưới bên phải mặt trước và giữa mặt đầu bên trái. Nếu logo nằm trên nắp thì xoay theo nắp khi đóng/mở. Độ lớn chỉnh ở ô *Cao logo (% cao vách)*.
+
 ## Đóng / mở nắp
-Chạy lại `ThungCarton` và chọn bất kỳ mảnh bìa nào của thùng: nắp sẽ chuyển trạng thái Đóng ↔ Mở.
+Chạy lại `ThungCarton` và chọn bất kỳ mảnh bìa nào của thùng: nắp sẽ chuyển trạng thái Đóng ↔ Mở (các mảnh nắp, chữ, logo trên nắp được xoay theo; băng keo tự ẩn/hiện).
+Thùng tạo bằng bản script cũ vẫn đóng/mở được: lần đầu script tự dựng lại nắp theo cách mới.
 Nếu đã di chuyển thùng sau khi tạo thì vẫn dùng được (chỉ hỗ trợ di chuyển, không hỗ trợ xoay).
 
 | Loại thùng | Khi đóng | Khi mở |
@@ -35,7 +54,8 @@ Mọi thứ nằm trong layer `Packing::PACKING n::…`:
 - `Chen lot::…`: mỗi vật liệu chèn lót một layer: túi PE, khung gỗ, tấm tổ ong, tấm EPE, góc xốp, nẹp cạnh.
 - `In tren thung`: chữ in trên thùng và ký hiệu ↑↑.
 - `Thung da dong`: thùng minh hoạ đã đóng, đặt cạnh thùng chính (tuỳ chọn).
-- `Kich thuoc`: đường kích thước phủ bì.
+- `Kich thuoc`: đường kích thước phủ bì (màu và vật liệu đen, nhìn rõ cả khi Render).
+- `Bang keo`: băng keo dán nắp.
 - `Ghi chu`: bảng thông số giống ảnh mẫu (SIZE, tổng 3 chiều so với giới hạn, lọt lòng, loại thùng, chèn lót, khổ phôi).
 - `Dieline::Cat / Can gap / Chu`: bản trải phẳng. Nét đỏ là đường cắt, nét xanh đứt là đường cấn gấp.
   Có thể tick *Xuất DWG* để lưu thẳng ra file AutoCAD; bản vẽ được dời về gốc toạ độ trước khi xuất.
