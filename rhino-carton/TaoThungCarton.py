@@ -1279,7 +1279,6 @@ if IN_RHINO:
             sc_ = forms.Scrollable()            # có thanh cuộn khi cửa sổ thấp
             sc_.ExpandContentHeight = False     # nội dung dồn lên trên
             sc_.Content = lay
-            sc_.Border = getattr(forms.BorderType, "None")
             pg = forms.TabPage()
             pg.Text = title
             pg.Content = sc_
@@ -1297,7 +1296,10 @@ if IN_RHINO:
         main = forms.DynamicLayout()
         main.Spacing = drawing.Size(8, 8)
         main.Padding = drawing.Padding(10)
-        main.Add(tabs, True, True)
+        try:
+            main.Add(tabs, True, True)      # tab giãn theo cửa sổ
+        except Exception:
+            main.Add(tabs)
         main.Add(lb_sum)
         main.Add(btns)
         dlg.Content = main
