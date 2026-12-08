@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#c49a6c">
+  <title>Tạo thùng carton đóng gói 3D</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three.module.min.js" } }
+  </script>
+</head>
+<body>
+  <div id="app">
+    <main id="stage">
+      <canvas id="view"></canvas>
+      <div id="result" class="card"></div>
+      <div id="toolbar" class="card">
+        <button id="btnClose" class="tb">Đóng nắp</button>
+        <input id="openSlider" type="range" min="0" max="1" step="0.01" value="1" aria-label="Độ mở nắp">
+        <button id="btnOpen" class="tb">Mở nắp</button>
+      </div>
+    </main>
+
+    <aside id="panel">
+      <h1>📦 Thùng carton đóng gói</h1>
+      <p class="sub">Nhập kích thước hàng → tự tính thùng vừa khít, xem 3D đóng / mở nắp.</p>
+
+      <div class="presets">
+        <span>Mẫu:</span>
+        <button data-preset="p1">Packing 1</button>
+        <button data-preset="p2">Packing 2</button>
+      </div>
+
+      <fieldset>
+        <legend>Hàng hoá (mm)</legend>
+        <div class="row3">
+          <label>W – Dài<input type="number" min="1" data-key="w"></label>
+          <label>D – Sâu<input type="number" min="1" data-key="d"></label>
+          <label>H – Cao<input type="number" min="1" data-key="h"></label>
+        </div>
+        <div class="row3">
+          <label>SL theo dài<input type="number" min="1" max="50" data-key="nw"></label>
+          <label>SL theo sâu<input type="number" min="1" max="50" data-key="nd"></label>
+          <label>SL chồng cao<input type="number" min="1" max="50" data-key="nh"></label>
+        </div>
+        <label class="inline">Màu hàng <input type="color" data-key="color"></label>
+      </fieldset>
+
+      <fieldset>
+        <legend>Thùng</legend>
+        <label>Loại bìa
+          <select data-key="board"></select>
+        </label>
+        <div class="row2">
+          <label>Khe hở mỗi bên (mm)<input type="number" min="0" data-key="cs"></label>
+          <label>Khe hở trên/dưới (mm)<input type="number" min="0" data-key="ct"></label>
+        </div>
+        <label>Chữ in trên thùng<input type="text" maxlength="40" data-key="label"></label>
+        <label class="inline"><input type="checkbox" data-key="arrows"> In ký hiệu ↑↑ hướng lên</label>
+      </fieldset>
+
+      <fieldset>
+        <legend>Vận chuyển &amp; chi phí</legend>
+        <div class="row2">
+          <label>Giới hạn tổng 3 chiều (mm)<input type="number" min="0" data-key="limit"></label>
+          <label>Hệ số quy đổi KL<select data-key="div">
+            <option value="6000">÷ 6000 (nội địa)</option>
+            <option value="5000">÷ 5000 (quốc tế)</option>
+          </select></label>
+        </div>
+        <label>Giá bìa (đ/m², để 0 nếu chưa có)<input type="number" min="0" step="100" data-key="price"></label>
+      </fieldset>
+
+      <fieldset>
+        <legend>Hiển thị</legend>
+        <label>Nhấc hàng ra khỏi thùng
+          <input id="liftSlider" type="range" min="0" max="1" step="0.01" value="0">
+        </label>
+        <label class="inline"><input type="checkbox" id="optDims" checked> Đường kích thước</label>
+        <label class="inline"><input type="checkbox" id="optXray"> Nhìn xuyên thùng</label>
+        <label class="inline"><input type="checkbox" id="optTwin" checked> Thêm 1 thùng đã đóng bên cạnh</label>
+        <label class="inline"><input type="checkbox" id="optSpin"> Tự xoay</label>
+      </fieldset>
+
+      <div class="actions">
+        <button id="btnDieline">Bản trải phẳng (dieline)</button>
+        <button id="btnPng">Lưu ảnh PNG</button>
+        <button id="btnLink">Copy link cấu hình</button>
+        <button id="btnFit">Căn khung nhìn</button>
+      </div>
+      <p class="note">Số liệu là ước tính để minh hoạ; độ dày bìa và dung sai thực tế hỏi lại xưởng in.</p>
+      <p class="note"><a href="../">← Về trang chủ</a></p>
+    </aside>
+  </div>
+
+  <div id="modal" class="hidden">
+    <div class="modal-box">
+      <div class="modal-head">
+        <strong>Bản trải phẳng thùng A1 (RSC – nắp gài 4 cánh)</strong>
+        <span>
+          <button id="btnSvg">Tải SVG</button>
+          <button id="btnModalClose">Đóng ✕</button>
+        </span>
+      </div>
+      <div id="dieline"></div>
+      <p class="note">Nét liền đỏ: đường cắt · Nét đứt xanh: đường cấn gấp · Kích thước theo đường tâm bìa (≈).</p>
+    </div>
+  </div>
+
+  <div id="toast" class="hidden"></div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
