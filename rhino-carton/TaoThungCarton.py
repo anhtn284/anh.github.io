@@ -82,7 +82,7 @@ DEFAULTS = {
     "inserts_t": {k: t for k, _, t in INSERTS},
     "state": "open", "twin": True, "dims": True, "notes": True,
     "label": "", "arrows": True, "limit": 2600.0,
-    "techdraw": False, "dwg": False,
+    "techdraw": False, "dwg_path": "",
     "goods_auto": True, "goods": [0.0, 0.0, 0.0],
     "seam": True, "tape": True, "tape_bottom": True, "tape_w": 48.0, "tape_color": "Nâu",
     "logo_mode": "Không", "logo_file": "", "logo_size": 22.0, "logo_reselect": False,
@@ -1173,16 +1173,30 @@ if IN_RHINO:
         dlg.Title = "Tạo thùng carton"
         dlg.Resizable = True
 
-        # ---- cột trái: hàng & thùng
+        W_LBL = 500     # bề rộng các dòng chữ dài (px)
+
+        # ---------- tab 1: Hàng & loại thùng
+        tb_name = forms.TextBox(); tb_name.Text = o["name"]
         cb_gauto = _check("Theo kích thước đo của group", o.get("goods_auto", True))
         st_gw = _stepper(o["goods"][0], 1, 100000, 0, 5)
         st_gd = _stepper(o["goods"][1], 1, 100000, 0, 5)
         st_gh = _stepper(o["goods"][2], 1, 100000, 0, 5)
-        tb_name = forms.TextBox(); tb_name.Text = o["name"]
         dd_cat = _dropdown(CATEGORIES, CATEGORIES.index(o["category"]) if o["category"] in CATEGORIES else len(CATEGORIES) - 1)
         dd_kind = _dropdown([BOX_NAME[k] for k in BOX_KEYS], BOX_KEYS.index(o["kind"]))
-        lb_rec = _label("", width=330)
+        lb_rec = _label("", width=W_LBL)
         bt_rec = forms.Button(); bt_rec.Text = "Áp dụng gợi ý"
+        T1 = _layout()
+        T1.AddRow(_label("Tên packing:"), tb_name)
+        T1.AddRow(_label("Group hàng đo được:"), _label("%d × %d × %d mm" % (round(mw), round(md), round(mh)), True))
+        T1.AddRow(cb_gauto)
+        T1.AddRow(_label("Hàng dùng tính W×D×H:"), _row3(st_gw, st_gd, st_gh))
+        T1.AddRow(_label("(bỏ tick để nhập, vd. đệm ép xẹp)"))
+        T1.AddRow(_label("Nhóm hàng:"), dd_cat)
+        T1.AddRow(_label("Loại thùng:"), dd_kind)
+        T1.AddRow(lb_rec)
+        T1.AddRow(bt_rec)
+
+        # ---------- tab 2: Bìa & kích thước
         board_names = [b for b, _ in BOARDS]
         dd_board = _dropdown(board_names, board_names.index(o["board"]) if o["board"] in board_names else 1)
         st_t = _stepper(o["t"], 0.5, 30, 1, 0.5)
@@ -1193,56 +1207,29 @@ if IN_RHINO:
         st_w = _stepper(o["inner"][0], 1, 100000)
         st_d = _stepper(o["inner"][1], 1, 100000)
         st_h = _stepper(o["inner"][2], 1, 100000)
+        st_limit = _stepper(o["limit"], 0, 100000, 0, 10)
+        T2 = _layout()
+        T2.AddRow(_label("Bìa:"), dd_board)
+        T2.AddRow(_label("Độ dày bìa (mm):"), st_t)
+        T2.AddRow(_label("Khe hở mỗi bên (mm):"), st_cs)
+        T2.AddRow(_label("Khe hở trên / dưới (mm):"), st_ct)
+        T2.AddRow(_label("Cao nắp âm dương (% cao):"), st_lid)
+        T2.AddRow(cb_auto)
+        T2.AddRow(_label("Lọt lòng W×D×H (mm):"), _row3(st_w, st_d, st_h))
+        T2.AddRow(_label("Giới hạn tổng 3 chiều (mm):"), st_limit)
 
-        L = _layout()
-        L.AddRow(_label("Group hàng đo được:"), _label("%d × %d × %d mm" % (round(mw), round(md), round(mh)), True))
-        L.AddRow(cb_gauto)
-        L.AddRow(_label("Hàng dùng tính W×D×H:"), _row3(st_gw, st_gd, st_gh))
-        L.AddRow(_label("(bỏ tick để nhập, vd. đệm ép xẹp)"))
-        L.AddRow(_label("Tên packing:"), tb_name)
-        L.AddRow(_label("Nhóm hàng:"), dd_cat)
-        L.AddRow(_label("Loại thùng:"), dd_kind)
-        L.AddRow(lb_rec)
-        L.AddRow(bt_rec)
-        L.AddRow(_label("Bìa:"), dd_board)
-        L.AddRow(_label("Độ dày bìa (mm):"), st_t)
-        L.AddRow(_label("Khe hở mỗi bên (mm):"), st_cs)
-        L.AddRow(_label("Khe hở trên / dưới (mm):"), st_ct)
-        L.AddRow(_label("Cao nắp âm dương (% cao):"), st_lid)
-        L.AddRow(cb_auto)
-        L.AddRow(_label("Lọt lòng W×D×H (mm):"), _row3(st_w, st_d, st_h))
-        left = _group("Hàng & thùng", L)
-
-        # ---- cột giữa: chèn lót + thể hiện
+        # ---------- tab 3: Chèn lót
         cb_ins = _check("Dùng vật liệu chèn lót", o["use_inserts"])
         ins_cb, ins_st = {}, {}
-        R1 = _layout()
-        R1.AddRow(cb_ins)
+        T3 = _layout()
+        T3.AddRow(cb_ins)
         for key, nm, _ in INSERTS:
             ins_cb[key] = _check(nm, o["inserts_on"].get(key, False))
             ins_st[key] = _stepper(o["inserts_t"].get(key, 5.0), 0.5, 300, 1, 1)
-            R1.AddRow(ins_cb[key], ins_st[key])
-        R1.AddRow(_label("(số bên phải = độ dày, mm)"))
-        right1 = _group("Chèn lót", R1)
+            T3.AddRow(ins_cb[key], ins_st[key])
+        T3.AddRow(_label("(số bên phải = độ dày, mm)"))
 
-        dd_state = _dropdown(["Đóng nắp", "Mở nắp"], 1 if o["state"] == "open" else 0)
-        cb_twin = _check("Thêm 1 thùng đã đóng bên cạnh", o["twin"])
-        cb_dims = _check("Đường kích thước", o["dims"])
-        cb_notes = _check("Ghi chú thông số (như bảng PACKING)", o["notes"])
-        st_limit = _stepper(o["limit"], 0, 100000, 0, 10)
-        cb_die = _check("Tạo bản vẽ kỹ thuật 2D (3 hình chiếu + trải phẳng + bảng thông số)", o["techdraw"])
-        cb_dwg = _check("Xuất bản vẽ kỹ thuật ra AutoCAD (.dwg)", o["dwg"])
-        R2 = _layout()
-        R2.AddRow(_label("Trạng thái nắp:"), dd_state)
-        R2.AddRow(cb_twin)
-        R2.AddRow(cb_dims)
-        R2.AddRow(cb_notes)
-        R2.AddRow(_label("Giới hạn tổng 3 chiều (mm):"), st_limit)
-        R2.AddRow(cb_die)
-        R2.AddRow(cb_dwg)
-        right2 = _group("Thể hiện", R2)
-
-        # ---- cột phải: nắp, băng keo, in ấn, logo
+        # ---------- tab 4: Nắp, băng keo & in ấn
         cb_seam = _check("Rãnh nối giữa 2 cánh nắp (A1)", o["seam"])
         cb_tape = _check("Dán băng keo khi đóng nắp", o["tape"])
         cb_tbot = _check("Dán cả đáy", o["tape_bottom"])
@@ -1253,30 +1240,52 @@ if IN_RHINO:
         cb_arrows = _check("In ký hiệu ↑↑ hướng lên", o["arrows"])
         dd_logo = _dropdown(LOGO_MODES, LOGO_MODES.index(o["logo_mode"]) if o["logo_mode"] in LOGO_MODES else 0)
         bt_file = forms.Button(); bt_file.Text = "Chọn file ảnh..."
-        lb_logo = _label("", width=250)
+        lb_logo = _label("", width=W_LBL)
         cb_resel = _check("Chọn lại logo trong file", o.get("logo_reselect", False))
         st_lsz = _stepper(o["logo_size"], 5, 80, 0, 1)
-        R3 = _layout()
-        R3.AddRow(cb_seam)
-        R3.AddRow(cb_tape)
-        R3.AddRow(cb_tbot)
-        R3.AddRow(_label("Màu băng keo:"), dd_tcol)
-        R3.AddRow(_label("Bản rộng băng keo (mm):"), st_tw)
-        R3.AddRow(_label("Chữ in trên thùng:"), tb_label)
-        R3.AddRow(cb_arrows)
-        R3.AddRow(_label("Logo:"), dd_logo)
-        R3.AddRow(bt_file)
-        R3.AddRow(cb_resel)
-        R3.AddRow(lb_logo)
-        R3.AddRow(_label("Cao logo (% cao vách):"), st_lsz)
-        right3 = _group("Nắp, băng keo & in ấn", R3)
+        T4 = _layout()
+        T4.AddRow(cb_seam)
+        T4.AddRow(cb_tape, cb_tbot)
+        T4.AddRow(_label("Màu băng keo:"), dd_tcol)
+        T4.AddRow(_label("Bản rộng băng keo (mm):"), st_tw)
+        T4.AddRow(_label("Chữ in trên thùng:"), tb_label)
+        T4.AddRow(cb_arrows)
+        T4.AddRow(_label("Logo:"), dd_logo)
+        T4.AddRow(bt_file, cb_resel)
+        T4.AddRow(lb_logo)
+        T4.AddRow(_label("Cao logo (% cao vách):"), st_lsz)
 
-        MC = forms.DynamicLayout()
-        MC.Spacing = drawing.Size(6, 6)
-        MC.Add(right1)
-        MC.Add(right2)
+        # ---------- tab 5: Thể hiện & bản vẽ
+        dd_state = _dropdown(["Đóng nắp", "Mở nắp"], 1 if o["state"] == "open" else 0)
+        cb_twin = _check("Thêm 1 thùng đã đóng bên cạnh", o["twin"])
+        cb_dims = _check("Đường kích thước", o["dims"])
+        cb_notes = _check("Ghi chú thông số (như bảng PACKING)", o["notes"])
+        cb_die = _check("In bản vẽ kỹ thuật 2D trong Rhino (3 hình chiếu + trải phẳng + bảng thông số)", o["techdraw"])
+        bt_dwg = forms.Button(); bt_dwg.Text = "Xuất bản vẽ AutoCAD (.dwg)..."
+        bt_dwg_x = forms.Button(); bt_dwg_x.Text = "Bỏ xuất"
+        lb_dwg = _label("", width=W_LBL)
+        T5 = _layout()
+        T5.AddRow(_label("Trạng thái nắp:"), dd_state)
+        T5.AddRow(cb_twin)
+        T5.AddRow(cb_dims)
+        T5.AddRow(cb_notes)
+        T5.AddRow(cb_die)
+        T5.AddRow(bt_dwg, bt_dwg_x)
+        T5.AddRow(lb_dwg)
 
-        lb_sum = _label("", width=900)
+        tabs = forms.TabControl()
+        for title, lay in (("Hàng & thùng", T1), ("Bìa & kích thước", T2), ("Chèn lót", T3),
+                           ("Nắp & in ấn", T4), ("Thể hiện & bản vẽ", T5)):
+            sc_ = forms.Scrollable()            # có thanh cuộn khi cửa sổ thấp
+            sc_.ExpandContentHeight = False     # nội dung dồn lên trên
+            sc_.Content = lay
+            sc_.Border = getattr(forms.BorderType, "None")
+            pg = forms.TabPage()
+            pg.Text = title
+            pg.Content = sc_
+            tabs.Pages.Add(pg)
+
+        lb_sum = _label("", width=W_LBL + 40)
         bt_ok = forms.Button(); bt_ok.Text = "Tạo thùng"
         bt_cancel = forms.Button(); bt_cancel.Text = "Huỷ"
         btns = forms.StackLayout()
@@ -1288,14 +1297,12 @@ if IN_RHINO:
         main = forms.DynamicLayout()
         main.Spacing = drawing.Size(8, 8)
         main.Padding = drawing.Padding(10)
-        main.BeginHorizontal()
-        main.Add(left)
-        main.Add(MC)
-        main.Add(right3)
-        main.EndHorizontal()
+        main.Add(tabs, True, True)
         main.Add(lb_sum)
         main.Add(btns)
         dlg.Content = main
+        dlg.ClientSize = drawing.Size(600, 560)
+        dlg.MinimumSize = drawing.Size(480, 420)
         dlg.DefaultButton = bt_ok
         dlg.AbortButton = bt_cancel
 
@@ -1323,7 +1330,7 @@ if IN_RHINO:
             o["state"] = "open" if dd_state.SelectedIndex == 1 else "closed"
             o["twin"], o["dims"], o["notes"] = bool(cb_twin.Checked), bool(cb_dims.Checked), bool(cb_notes.Checked)
             o["limit"] = st_limit.Value
-            o["techdraw"], o["dwg"] = bool(cb_die.Checked), bool(cb_dwg.Checked)
+            o["techdraw"] = bool(cb_die.Checked)
             o["seam"], o["tape"], o["tape_bottom"] = bool(cb_seam.Checked), bool(cb_tape.Checked), bool(cb_tbot.Checked)
             o["tape_color"] = tape_names[max(0, dd_tcol.SelectedIndex)]
             o["tape_w"] = st_tw.Value
@@ -1379,7 +1386,8 @@ if IN_RHINO:
                 for key in ins_cb:
                     ins_cb[key].Enabled = o["use_inserts"]
                     ins_st[key].Enabled = o["use_inserts"]
-                cb_dwg.Enabled = o["techdraw"]
+                lb_dwg.Text = ("Sẽ xuất ra: " + o["dwg_path"]) if o.get("dwg_path") else "(không xuất AutoCAD)"
+                bt_dwg_x.Enabled = bool(o.get("dwg_path"))
                 lm = o["logo_mode"]
                 bt_file.Enabled = lm == LOGO_MODES[2]
                 n_prev = len([i for i in (sc.sticky.get("TaoThungCarton_logo_ids") or []) if rs.IsObject(i)])
@@ -1433,6 +1441,25 @@ if IN_RHINO:
                 o["logo_file"] = fd.FileName
             update()
 
+        def on_dwg(*_):
+            fd = forms.SaveFileDialog()
+            fd.Title = "Xuất bản vẽ kỹ thuật ra AutoCAD"
+            fd.Filters.Add(forms.FileFilter("AutoCAD (*.dwg)", ".dwg"))
+            try:
+                fd.FileName = (tb_name.Text.strip() or "PACKAGING").replace(" ", "_") + "_ban_ve_ky_thuat.dwg"
+            except Exception:
+                pass
+            if fd.ShowDialog(dlg) == forms.DialogResult.Ok:
+                path = fd.FileName
+                if not path.lower().endswith(".dwg"):
+                    path += ".dwg"
+                o["dwg_path"] = path
+            update()
+
+        def on_dwg_clear(*_):
+            o["dwg_path"] = ""
+            update()
+
         def on_ok(*_):
             read()
             ok[0] = True
@@ -1444,7 +1471,7 @@ if IN_RHINO:
         for s in [st_gw, st_gd, st_gh, st_t, st_cs, st_ct, st_lid, st_w, st_d, st_h, st_limit, st_tw, st_lsz] \
                 + list(ins_st.values()):
             s.ValueChanged += update
-        for c in [cb_gauto, cb_auto, cb_ins, cb_twin, cb_dims, cb_notes, cb_arrows, cb_die, cb_dwg,
+        for c in [cb_gauto, cb_auto, cb_ins, cb_twin, cb_dims, cb_notes, cb_arrows, cb_die,
                   cb_seam, cb_tape, cb_tbot, cb_resel] + list(ins_cb.values()):
             c.CheckedChanged += update
         for d in [dd_kind, dd_state, dd_tcol, dd_logo]:
@@ -1453,6 +1480,8 @@ if IN_RHINO:
         dd_cat.SelectedIndexChanged += on_cat
         bt_rec.Click += apply_rec
         bt_file.Click += on_file
+        bt_dwg.Click += on_dwg
+        bt_dwg_x.Click += on_dwg_clear
         bt_ok.Click += on_ok
         bt_cancel.Click += on_cancel
 
@@ -1476,10 +1505,11 @@ if IN_RHINO:
         return rs.AddGroup(nm)
 
     def next_packing_name():
+        """PACKAGING 1, 2, 3… – bỏ qua tên đã có layer trong file."""
         n = 1
-        while sc.doc.Layers.FindByFullPath("Packing::PACKING %d" % n, -1) >= 0:
+        while sc.doc.Layers.FindByFullPath("Packing::PACKAGING %d" % n, -1) >= 0:
             n += 1
-        return "PACKING %d" % n
+        return "PACKAGING %d" % n
 
     def create(goods_ids):
         k = unit_k()
@@ -1495,12 +1525,13 @@ if IN_RHINO:
         last = sc.sticky.get("TaoThungCarton_last")
         if last:
             for key in o:
-                if key in last and key not in ("name", "label", "inner", "goods", "goods_auto", "logo_reselect"):
+                if key in last and key not in ("name", "label", "inner", "goods", "goods_auto", "logo_reselect",
+                                               "dwg_path"):
                     o[key] = last[key]
         else:
             o["_first"] = True
         o["name"] = next_packing_name()
-        o["label"] = o["name"].replace("PACKING", "PACKAGING")
+        o["label"] = o["name"]
         o = show_dialog(goods, o)
         if o is None:
             return
@@ -1638,12 +1669,14 @@ if IN_RHINO:
                     add_geo(te, layers["notes"], cid, "note", "", col)
                     y -= h * 1.7 * k
 
-            if o["techdraw"]:
+            if o["techdraw"] or o.get("dwg_path"):
                 span = max(bball[1].X - bball[0].X, bball[3].Y - bball[0].Y)
                 anchor = rg.Point3d(bball[1].X + max(300.0 * k, 0.15 * span), bball[0].Y, bball[0].Z)
                 tids = draw_tech(P, tech_info(params), base, cid, k, anchor)
-                if o["dwg"] and tids:
-                    export_dwg(tids, name, k)
+                if o.get("dwg_path") and tids:
+                    export_dwg(tids, name, k, o["dwg_path"])
+                if not o["techdraw"]:          # chỉ xuất file, không giữ bản vẽ trong Rhino
+                    rs.DeleteObjects(tids)
         finally:
             rs.EnableRedraw(True)
         rs.UnselectAllObjects()
@@ -1736,11 +1769,18 @@ if IN_RHINO:
         if ids and rs.MessageBox("Xuất bản vẽ kỹ thuật ra file AutoCAD (.dwg)?", 4 | 32) == 6:
             export_dwg(ids, info["name"], k)
 
-    def export_dwg(ids, name, k):
-        path = rs.SaveFileName("Xuất bản vẽ kỹ thuật ra AutoCAD", "AutoCAD (*.dwg)|*.dwg||", None,
+    def export_dwg(ids, name, k, path=None):
+        if not path:
+            path = rs.SaveFileName("Xuất bản vẽ kỹ thuật ra AutoCAD", "AutoCAD (*.dwg)|*.dwg||", None,
                                name.replace(" ", "_") + "_ban_ve_ky_thuat.dwg", "dwg")
         if not path:
             return
+        if System.IO.File.Exists(path):      # đã xác nhận ghi đè ở hộp thoại lưu file
+            try:
+                System.IO.File.Delete(path)
+            except Exception:
+                print("Không ghi đè được file (đang mở trong AutoCAD?):", path)
+                return
         bb = rs.BoundingBox(ids)
         copies = rs.CopyObjects(ids, rg.Vector3d(-bb[0].X, -bb[0].Y, -bb[0].Z))
         rs.UnselectAllObjects()
