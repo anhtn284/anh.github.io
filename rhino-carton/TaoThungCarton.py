@@ -209,9 +209,11 @@ def carton_parts(P):
         parts.append({"kind": "arrows", "o": origin, "x": xaxis, "y": yaxis,
                       "s": size, "role": role, "ops": ops or []})
 
-    def tape(bb, name="Băng keo"):
+    def tape(bb, name="Băng keo", bottom=False):
+        # băng keo nắp (role "tape") chỉ có khi ĐÓNG; băng keo đáy ("tape_bottom") luôn còn khi mở nắp
         if P.get("tape"):
-            parts.append({"kind": "box", "bb": bb, "role": "tape", "name": name, "ops": [], "layer": "tape"})
+            parts.append({"kind": "box", "bb": bb, "role": "tape_bottom" if bottom else "tape",
+                          "name": name, "ops": [], "layer": "tape"})
 
     def logo(anchor, xaxis, yaxis, h, maxw, align, role="body", ops=None):
         if P.get("logo"):
@@ -273,9 +275,9 @@ def carton_parts(P):
             tape((X0 - t, Y1 + t, ztop - tw / 2, X1 + t, Y1 + t + TT, ztop), "Băng keo mép nắp – mặt sau")
         if tape_bottom:
             tail = min(70.0, 0.4 * (ztop - zb))
-            tape((X0 - t, cy - tw / 2, zb - TT, X1 + t, cy + tw / 2, zb), "Băng keo đáy")
-            tape((X1 + t, cy - tw / 2, zb - TT, X1 + t + TT, cy + tw / 2, zb + tail), "Băng keo đáy – đuôi phải")
-            tape((X0 - t - TT, cy - tw / 2, zb - TT, X0 - t, cy + tw / 2, zb + tail), "Băng keo đáy – đuôi trái")
+            tape((X0 - t, cy - tw / 2, zb - TT, X1 + t, cy + tw / 2, zb), "Băng keo đáy", True)
+            tape((X1 + t, cy - tw / 2, zb - TT, X1 + t + TT, cy + tw / 2, zb + tail), "Băng keo đáy – đuôi phải", True)
+            tape((X0 - t - TT, cy - tw / 2, zb - TT, X0 - t, cy + tw / 2, zb + tail), "Băng keo đáy – đuôi trái", True)
         wall_h = hinge_front - zb
         if label:
             text(label, (cx + 0.12 * Wout, Y0 - t - 0.5, zb + wall_h * 0.5), FRONT[0], FRONT[1],
@@ -366,7 +368,7 @@ def carton_parts(P):
 
 
 def parts_bbox(parts):
-    bbs = [p["bb"] for p in parts if p["kind"] == "box" and p["role"] != "tape"]
+    bbs = [p["bb"] for p in parts if p["kind"] == "box" and not p["role"].startswith("tape")]
     return (min(b[0] for b in bbs), min(b[1] for b in bbs), min(b[2] for b in bbs),
             max(b[3] for b in bbs), max(b[4] for b in bbs), max(b[5] for b in bbs))
 
@@ -1038,18 +1040,27 @@ if IN_RHINO:
         return ids
 
     def apply_state(objs, opening, k, delta):
-        """objs: list RhinoObject của 1 thùng. Xoay các mảnh nắp, ẩn/hiện băng keo."""
+        """objs: list RhinoObject của 1 thùng. Xoay các mảnh nắp (băng keo xử lý ở set_tape)."""
         for ob in objs:
             role = ob.Attributes.GetUserString("carton_role")
             if role == "lid":
                 ops = json.loads(ob.Attributes.GetUserString("carton_ops") or "[]")
                 if ops:
                     sc.doc.Objects.Transform(ob.Id, lid_xform(ops, k, delta, opening), True)
-            elif role == "tape":
-                if opening:
-                    sc.doc.Objects.Hide(ob.Id, True)
-                else:
-                    sc.doc.Objects.Show(ob.Id, True)
+
+    def set_tape(cid, P, closed, k, delta, layer_tape, grp=None):
+        """Xoá hẳn băng keo nắp; nếu thùng ĐÓNG thì dựng lại đúng vị trí.
+        (Không dùng Hide vì lệnh Show/ShowAll của Rhino sẽ làm băng keo hiện lại.)"""
+        for ob in find_carton(cid):
+            if ob.Attributes.GetUserString("carton_role") == "tape":
+                sc.doc.Objects.Show(ob.Id, True)
+                sc.doc.Objects.Delete(ob.Id, True)
+        if not closed:
+            return
+        xf = rg.Transform.Translation(delta) * rg.Transform.Scale(rg.Point3d.Origin, k)
+        new = [i for i, _ in build_carton(P, xf, {"tape": layer_tape}, cid, k, role_filter=("tape",))]
+        if new and grp and rs.IsGroup(grp):
+            rs.AddObjectsToGroup(new, grp)
 
     def find_carton(cid):
         return [o for o in all_objects() if o.Attributes.GetUserString("carton_id") == cid]
@@ -1099,6 +1110,9 @@ if IN_RHINO:
                     apply_state(objs, True, k, delta)
             else:
                 apply_state(objs, target_open, k, delta)
+            lt = sc.doc.Layers.FindByFullPath(params.get("layer_tape", ""), -1)
+            set_tape(cid, P, not target_open, k, delta,
+                     lt if lt >= 0 else sc.doc.Layers.CurrentLayerIndex, params.get("group"))
             params["opened"] = target_open
             save_params(floor[0], params)
         finally:
@@ -1591,6 +1605,7 @@ if IN_RHINO:
             floor_obj = sc.doc.Objects.FindId([i for i, role in built if role == "floor"][0])
             if opened:
                 apply_state(find_carton(cid), True, k, rg.Vector3d.Zero)
+                set_tape(cid, P, False, k, rg.Vector3d.Zero, layers["tape"])
             params["opened"] = opened
             params["info"] = {"name": name, "board": o["board"], "inner": list(r["inner"]),
                               "outer": list(r["outer"]), "sum": r["sum"], "limit": o["limit"],

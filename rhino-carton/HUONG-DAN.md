@@ -24,7 +24,7 @@ Mặc định script dùng kích thước đo được của group. Với hàng 
 
 ## Rãnh nắp & băng keo
 - **Rãnh nối** (thùng A1): 2 cánh dài khi đóng chừa khe 4 mm ở giữa, nhìn thấy rõ đường nối.
-- **Băng keo** (chỉ hiện khi ĐÓNG nắp, tự ẩn khi mở). Chọn được màu (Nâu / Trong suốt / Trắng), bản rộng, và có dán cả đáy hay không.
+- **Băng keo** nắp chỉ có khi ĐÓNG: khi mở nắp script **xoá hẳn** băng keo nắp, khi đóng lại thì dựng lại đúng chỗ (không dùng Hide, nên `Show`/`ShowAll` không làm nó hiện lại). Băng keo đáy luôn còn vì đáy vẫn dán kín. Chọn được màu (Nâu / Trong suốt / Trắng), bản rộng, và có dán cả đáy hay không.
   - A1: dải dọc đường nối, có đuôi gập xuống 2 đầu thùng.
   - Cánh chồng kín: dải vắt qua mép tự do của cánh trên.
   - Âm dương: 2 dải ở 2 đầu, nối nắp với thân.
@@ -38,7 +38,7 @@ Script **không có sẵn logo** nào. Bạn dùng file logo chính thức của
 Logo được in một màu (màu mực như chữ trên thùng), đặt nhỏ ở góc dưới bên phải mặt trước và giữa mặt đầu bên trái. Nếu logo nằm trên nắp thì xoay theo nắp khi đóng/mở. Độ lớn chỉnh ở ô *Cao logo (% cao vách)*.
 
 ## Đóng / mở nắp
-Chạy lại `ThungCarton`, chọn bất kỳ mảnh bìa nào của thùng rồi chọn **DongMoNap** (mặc định, Enter): nắp sẽ chuyển trạng thái Đóng ↔ Mở (các mảnh nắp, chữ, logo trên nắp được xoay theo; băng keo tự ẩn/hiện).
+Chạy lại `ThungCarton`, chọn bất kỳ mảnh bìa nào của thùng rồi chọn **DongMoNap** (mặc định, Enter): nắp sẽ chuyển trạng thái Đóng ↔ Mở (các mảnh nắp, chữ, logo trên nắp được xoay theo; băng keo nắp tự xoá/dựng lại). Thùng tạo bằng bản cũ mà mở nắp vẫn thấy băng keo: chạy **DongMoNap 2 lần** (đóng rồi mở) là sạch.
 Thùng tạo bằng bản script cũ vẫn đóng/mở được: lần đầu script tự dựng lại nắp theo cách mới.
 Nếu đã di chuyển thùng sau khi tạo thì vẫn dùng được (chỉ hỗ trợ di chuyển, không hỗ trợ xoay).
 
