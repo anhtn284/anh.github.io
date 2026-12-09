@@ -12,7 +12,11 @@ Script: `TaoThungCarton.py` (Python 3, Rhino 8 trên Windows).
 ## Tạo thùng
 1. Xếp hàng theo ý muốn rồi **Group** lại (Ctrl+G).
    Quy ước: dài **W** theo trục X, sâu **D** theo Y, cao **H** theo Z.
-2. Gõ `ThungCarton` rồi chọn group hàng. Hộp thoại hiện ra, chia thành 5 tab: **Hàng & thùng**, **Bìa & kích thước**, **Chèn lót**, **Nắp & in ấn**, **Thể hiện & bản vẽ**. Mỗi tab có thanh cuộn nếu cửa sổ thấp; dòng tổng kết và nút *Tạo thùng* luôn hiện ở dưới cùng.
+2. Gõ `ThungCarton` rồi chọn group hàng. Hộp thoại hiện ra, gồm 2 tab:
+   - **Hàng & thùng**: các khung *Hàng hoá*, *Loại thùng* (gợi ý ★), *Bìa & kích thước*, *Chèn lót*.
+   - **Nắp, in ấn & bản vẽ**: các khung *Thể hiện*, *Nắp & băng keo*, *In ấn & logo*, *Bản vẽ kỹ thuật*.
+
+   Mỗi tab có thanh cuộn nếu cửa sổ thấp. Các ô nhập có cỡ cố định, kéo rộng cửa sổ không làm giãn ô; dòng tổng kết và nút *Tạo thùng* luôn hiện ở dưới cùng.
    - **Tên packing**: mặc định `PACKAGING 1`; nếu trong file đã có thì tự tăng `PACKAGING 2`, `PACKAGING 3`… Chữ in trên thùng mặc định giống tên.
    - **Nhóm hàng**: script gợi ý loại thùng và vật liệu chèn lót (★). Bấm *Áp dụng gợi ý* hoặc tự chọn.
    - **Lọt lòng**: mặc định tự tính = kích thước hàng + chèn lót + khe hở. Bỏ chọn ô *Tự tính* để nhập tay; nếu nhập nhỏ hơn hàng thì script cảnh báo.
@@ -56,7 +60,7 @@ Muốn thùng ôm sát hàng: đặt khe hở = 0; muốn tự quyết lọt lò
 
 ## Bản vẽ kỹ thuật thùng
 Không còn tự vẽ bản trải phẳng nữa. Có 2 cách tạo bản vẽ kỹ thuật:
-1. Khi tạo thùng, ở tab *Thể hiện & bản vẽ*:
+1. Khi tạo thùng, ở tab *Nắp, in ấn & bản vẽ* → khung *Bản vẽ kỹ thuật*:
    - ô tick **In bản vẽ kỹ thuật 2D trong Rhino**: vẽ bản vẽ bên phải mô hình;
    - nút **Xuất bản vẽ AutoCAD (.dwg)...**: chọn nơi lưu file; khi bấm *Tạo thùng* script xuất luôn file DWG. Nếu không tick ô in thì bản vẽ chỉ được xuất ra file, không để lại trong Rhino. Nút *Bỏ xuất* để huỷ.
 2. Với thùng đã có: chạy `ThungCarton`, chọn thùng → chọn **BanVeKyThuat** ở dòng lệnh. Bản vẽ cũ của thùng đó (nếu có) được vẽ lại; sau đó script hỏi có xuất DWG không.

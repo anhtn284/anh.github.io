@@ -1187,32 +1187,60 @@ if IN_RHINO:
         dlg.Title = "Tạo thùng carton"
         dlg.Resizable = True
 
-        W_LBL = 500     # bề rộng các dòng chữ dài (px)
+        W_LBL = 440     # bề rộng các dòng chữ dài (px)
+        W_KEY = 165     # cột nhãn bên trái
+        W_FLD = 240     # ô chọn / ô chữ (cố định, không giãn theo cửa sổ)
 
-        # ---------- tab 1: Hàng & loại thùng
-        tb_name = forms.TextBox(); tb_name.Text = o["name"]
-        cb_gauto = _check("Theo kích thước đo của group", o.get("goods_auto", True))
+        def row(*items):
+            """1 dòng ngang, các ô giữ đúng kích thước – kéo rộng cửa sổ không làm giãn ô."""
+            st = forms.StackLayout()
+            st.Orientation = forms.Orientation.Horizontal
+            st.VerticalContentAlignment = forms.VerticalAlignment.Center
+            st.Spacing = 6
+            for it in items:
+                if isinstance(it, str):
+                    it = _label(it)
+                    it.Width = W_KEY
+                st.Items.Add(forms.StackLayoutItem(it))
+            return st
+
+        def section(title, rows):
+            st = forms.StackLayout()
+            st.Orientation = forms.Orientation.Vertical
+            st.HorizontalContentAlignment = forms.HorizontalAlignment.Left
+            st.Spacing = 4
+            st.Padding = drawing.Padding(6, 4, 6, 6)
+            for r_ in rows:
+                st.Items.Add(forms.StackLayoutItem(r_))
+            return _group(title, st)
+
+        def page(groups):
+            st = forms.StackLayout()
+            st.Orientation = forms.Orientation.Vertical
+            st.HorizontalContentAlignment = forms.HorizontalAlignment.Stretch   # khung nhóm rộng đều
+            st.Spacing = 8
+            st.Padding = drawing.Padding(6)
+            for g in groups:
+                st.Items.Add(forms.StackLayoutItem(g))
+            return st
+
+        def fix(c, w=W_FLD):
+            c.Width = w
+            return c
+
+        # ---------- tạo các ô nhập
+        tb_name = fix(forms.TextBox()); tb_name.Text = o["name"]
+        cb_gauto = _check("Theo kích thước đo của group (bỏ tick để nhập, vd. đệm ép xẹp)", o.get("goods_auto", True))
         st_gw = _stepper(o["goods"][0], 1, 100000, 0, 5)
         st_gd = _stepper(o["goods"][1], 1, 100000, 0, 5)
         st_gh = _stepper(o["goods"][2], 1, 100000, 0, 5)
-        dd_cat = _dropdown(CATEGORIES, CATEGORIES.index(o["category"]) if o["category"] in CATEGORIES else len(CATEGORIES) - 1)
-        dd_kind = _dropdown([BOX_NAME[k] for k in BOX_KEYS], BOX_KEYS.index(o["kind"]))
+        dd_cat = fix(_dropdown(CATEGORIES, CATEGORIES.index(o["category"]) if o["category"] in CATEGORIES else len(CATEGORIES) - 1))
+        dd_kind = fix(_dropdown([BOX_NAME[k] for k in BOX_KEYS], BOX_KEYS.index(o["kind"])), 280)
         lb_rec = _label("", width=W_LBL)
         bt_rec = forms.Button(); bt_rec.Text = "Áp dụng gợi ý"
-        T1 = _layout()
-        T1.AddRow(_label("Tên packing:"), tb_name)
-        T1.AddRow(_label("Group hàng đo được:"), _label("%d × %d × %d mm" % (round(mw), round(md), round(mh)), True))
-        T1.AddRow(cb_gauto)
-        T1.AddRow(_label("Hàng dùng tính W×D×H:"), _row3(st_gw, st_gd, st_gh))
-        T1.AddRow(_label("(bỏ tick để nhập, vd. đệm ép xẹp)"))
-        T1.AddRow(_label("Nhóm hàng:"), dd_cat)
-        T1.AddRow(_label("Loại thùng:"), dd_kind)
-        T1.AddRow(lb_rec)
-        T1.AddRow(bt_rec)
 
-        # ---------- tab 2: Bìa & kích thước
         board_names = [b for b, _ in BOARDS]
-        dd_board = _dropdown(board_names, board_names.index(o["board"]) if o["board"] in board_names else 1)
+        dd_board = fix(_dropdown(board_names, board_names.index(o["board"]) if o["board"] in board_names else 1))
         st_t = _stepper(o["t"], 0.5, 30, 1, 0.5)
         st_cs = _stepper(o["cs"], 0, 500)
         st_ct = _stepper(o["ct"], 0, 500)
@@ -1222,74 +1250,91 @@ if IN_RHINO:
         st_d = _stepper(o["inner"][1], 1, 100000)
         st_h = _stepper(o["inner"][2], 1, 100000)
         st_limit = _stepper(o["limit"], 0, 100000, 0, 10)
-        T2 = _layout()
-        T2.AddRow(_label("Bìa:"), dd_board)
-        T2.AddRow(_label("Độ dày bìa (mm):"), st_t)
-        T2.AddRow(_label("Khe hở mỗi bên (mm):"), st_cs)
-        T2.AddRow(_label("Khe hở trên / dưới (mm):"), st_ct)
-        T2.AddRow(_label("Cao nắp âm dương (% cao):"), st_lid)
-        T2.AddRow(cb_auto)
-        T2.AddRow(_label("Lọt lòng W×D×H (mm):"), _row3(st_w, st_d, st_h))
-        T2.AddRow(_label("Giới hạn tổng 3 chiều (mm):"), st_limit)
 
-        # ---------- tab 3: Chèn lót
-        cb_ins = _check("Dùng vật liệu chèn lót", o["use_inserts"])
+        cb_ins = _check("Dùng vật liệu chèn lót (số bên phải = độ dày, mm)", o["use_inserts"])
         ins_cb, ins_st = {}, {}
-        T3 = _layout()
-        T3.AddRow(cb_ins)
         for key, nm, _ in INSERTS:
-            ins_cb[key] = _check(nm, o["inserts_on"].get(key, False))
+            ins_cb[key] = fix(_check(nm, o["inserts_on"].get(key, False)), W_KEY + 90)
             ins_st[key] = _stepper(o["inserts_t"].get(key, 5.0), 0.5, 300, 1, 1)
-            T3.AddRow(ins_cb[key], ins_st[key])
-        T3.AddRow(_label("(số bên phải = độ dày, mm)"))
 
-        # ---------- tab 4: Nắp, băng keo & in ấn
         cb_seam = _check("Rãnh nối giữa 2 cánh nắp (A1)", o["seam"])
         cb_tape = _check("Dán băng keo khi đóng nắp", o["tape"])
         cb_tbot = _check("Dán cả đáy", o["tape_bottom"])
         tape_names = [n for n, _, _ in TAPE_COLORS]
-        dd_tcol = _dropdown(tape_names, tape_names.index(o["tape_color"]) if o["tape_color"] in tape_names else 0)
+        dd_tcol = fix(_dropdown(tape_names, tape_names.index(o["tape_color"]) if o["tape_color"] in tape_names else 0), 120)
         st_tw = _stepper(o["tape_w"], 10, 150, 0, 1)
-        tb_label = forms.TextBox(); tb_label.Text = o["label"]
+        tb_label = fix(forms.TextBox()); tb_label.Text = o["label"]
         cb_arrows = _check("In ký hiệu ↑↑ hướng lên", o["arrows"])
-        dd_logo = _dropdown(LOGO_MODES, LOGO_MODES.index(o["logo_mode"]) if o["logo_mode"] in LOGO_MODES else 0)
+        dd_logo = fix(_dropdown(LOGO_MODES, LOGO_MODES.index(o["logo_mode"]) if o["logo_mode"] in LOGO_MODES else 0))
         bt_file = forms.Button(); bt_file.Text = "Chọn file ảnh..."
         lb_logo = _label("", width=W_LBL)
         cb_resel = _check("Chọn lại logo trong file", o.get("logo_reselect", False))
         st_lsz = _stepper(o["logo_size"], 5, 80, 0, 1)
-        T4 = _layout()
-        T4.AddRow(cb_seam)
-        T4.AddRow(cb_tape, cb_tbot)
-        T4.AddRow(_label("Màu băng keo:"), dd_tcol)
-        T4.AddRow(_label("Bản rộng băng keo (mm):"), st_tw)
-        T4.AddRow(_label("Chữ in trên thùng:"), tb_label)
-        T4.AddRow(cb_arrows)
-        T4.AddRow(_label("Logo:"), dd_logo)
-        T4.AddRow(bt_file, cb_resel)
-        T4.AddRow(lb_logo)
-        T4.AddRow(_label("Cao logo (% cao vách):"), st_lsz)
 
-        # ---------- tab 5: Thể hiện & bản vẽ
-        dd_state = _dropdown(["Đóng nắp", "Mở nắp"], 1 if o["state"] == "open" else 0)
+        dd_state = fix(_dropdown(["Đóng nắp", "Mở nắp"], 1 if o["state"] == "open" else 0), 120)
         cb_twin = _check("Thêm 1 thùng đã đóng bên cạnh", o["twin"])
         cb_dims = _check("Đường kích thước", o["dims"])
         cb_notes = _check("Ghi chú thông số (như bảng PACKING)", o["notes"])
-        cb_die = _check("In bản vẽ kỹ thuật 2D trong Rhino (3 hình chiếu + trải phẳng + bảng thông số)", o["techdraw"])
+        cb_die = _check("In bản vẽ kỹ thuật 2D trong Rhino (3 hình chiếu + trải phẳng + bảng)", o["techdraw"])
         bt_dwg = forms.Button(); bt_dwg.Text = "Xuất bản vẽ AutoCAD (.dwg)..."
         bt_dwg_x = forms.Button(); bt_dwg_x.Text = "Bỏ xuất"
         lb_dwg = _label("", width=W_LBL)
-        T5 = _layout()
-        T5.AddRow(_label("Trạng thái nắp:"), dd_state)
-        T5.AddRow(cb_twin)
-        T5.AddRow(cb_dims)
-        T5.AddRow(cb_notes)
-        T5.AddRow(cb_die)
-        T5.AddRow(bt_dwg, bt_dwg_x)
-        T5.AddRow(lb_dwg)
+
+        # ---------- TAB 1: Hàng & thùng (hàng + loại thùng + bìa/kích thước + chèn lót)
+        P1 = page([
+            section("Hàng hoá", [
+                row("Tên packing:", tb_name),
+                row("Group hàng đo được:", _label("%d × %d × %d mm" % (round(mw), round(md), round(mh)), True)),
+                cb_gauto,
+                row("Hàng tính W × D × H:", st_gw, st_gd, st_gh),
+                row("Nhóm hàng:", dd_cat),
+            ]),
+            section("Loại thùng", [
+                row("Loại thùng:", dd_kind),
+                lb_rec,
+                bt_rec,
+            ]),
+            section("Bìa & kích thước", [
+                row("Bìa:", dd_board),
+                row("Độ dày bìa (mm):", st_t),
+                row("Khe hở bên / trên-dưới:", st_cs, st_ct, _label("mm")),
+                row("Cao nắp âm dương (%):", st_lid),
+                cb_auto,
+                row("Lọt lòng W × D × H:", st_w, st_d, st_h),
+                row("Giới hạn tổng 3 chiều:", st_limit, _label("mm (0 = không kiểm)")),
+            ]),
+            section("Chèn lót", [cb_ins] + [row(ins_cb[key], ins_st[key]) for key, _, _ in INSERTS]),
+        ])
+
+        # ---------- TAB 2: Nắp, in ấn & bản vẽ
+        P2 = page([
+            section("Thể hiện", [
+                row("Trạng thái nắp:", dd_state),
+                cb_twin,
+                row(cb_dims, cb_notes),
+            ]),
+            section("Nắp & băng keo", [
+                cb_seam,
+                row(cb_tape, cb_tbot),
+                row("Màu / bản rộng (mm):", dd_tcol, st_tw),
+            ]),
+            section("In ấn & logo", [
+                row("Chữ in trên thùng:", tb_label),
+                cb_arrows,
+                row("Logo:", dd_logo),
+                row(bt_file, cb_resel),
+                lb_logo,
+                row("Cao logo (% cao vách):", st_lsz),
+            ]),
+            section("Bản vẽ kỹ thuật", [
+                cb_die,
+                row(bt_dwg, bt_dwg_x),
+                lb_dwg,
+            ]),
+        ])
 
         tabs = forms.TabControl()
-        for title, lay in (("Hàng & thùng", T1), ("Bìa & kích thước", T2), ("Chèn lót", T3),
-                           ("Nắp & in ấn", T4), ("Thể hiện & bản vẽ", T5)):
+        for title, lay in (("Hàng & thùng", P1), ("Nắp, in ấn & bản vẽ", P2)):
             sc_ = forms.Scrollable()            # có thanh cuộn khi cửa sổ thấp
             sc_.ExpandContentHeight = False     # nội dung dồn lên trên
             sc_.Content = lay
@@ -1298,7 +1343,7 @@ if IN_RHINO:
             pg.Content = sc_
             tabs.Pages.Add(pg)
 
-        lb_sum = _label("", width=W_LBL + 40)
+        lb_sum = _label("", width=W_LBL + 60)
         bt_ok = forms.Button(); bt_ok.Text = "Tạo thùng"
         bt_cancel = forms.Button(); bt_cancel.Text = "Huỷ"
         btns = forms.StackLayout()
@@ -1311,14 +1356,14 @@ if IN_RHINO:
         main.Spacing = drawing.Size(8, 8)
         main.Padding = drawing.Padding(10)
         try:
-            main.Add(tabs, True, True)      # tab giãn theo cửa sổ
+            main.Add(tabs, True, True)      # tab giãn theo cửa sổ (chỉ khung, các ô giữ cỡ)
         except Exception:
             main.Add(tabs)
         main.Add(lb_sum)
         main.Add(btns)
         dlg.Content = main
-        dlg.ClientSize = drawing.Size(600, 560)
-        dlg.MinimumSize = drawing.Size(480, 420)
+        dlg.ClientSize = drawing.Size(580, 640)
+        dlg.MinimumSize = drawing.Size(500, 420)
         dlg.DefaultButton = bt_ok
         dlg.AbortButton = bt_cancel
 
