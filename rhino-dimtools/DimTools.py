@@ -47,13 +47,50 @@ def get_dims(prompt="Chọn các dim"):
     return out
 
 
+# Tên thuộc tính khác nhau giữa các phiên bản RhinoCommon -> thử lần lượt
+NAMES_P1 = ("ExtensionLine1End", "DefPoint1")
+NAMES_P2 = ("ExtensionLine2End", "DefPoint2")
+NAMES_DL = ("DimensionLinePoint",)
+
+
+def _get2d(d, names):
+    for nm in names:
+        try:
+            v = getattr(d, nm)
+            if v is not None:
+                return v
+        except Exception:
+            pass
+    return None
+
+
+def _set2d(d, names, value):
+    for nm in names:
+        try:
+            setattr(d, nm, value)
+            return True
+        except Exception:
+            pass
+    return False
+
+
 def dim_points(d):
     """Trả về plane, def point 1, def point 2, điểm trên đường dim (toạ độ 3D)."""
     pl = d.Plane
-    p1 = pl.PointAt(d.DefPoint1.X, d.DefPoint1.Y)
-    p2 = pl.PointAt(d.DefPoint2.X, d.DefPoint2.Y)
-    dl = pl.PointAt(d.DimensionLinePoint.X, d.DimensionLinePoint.Y)
-    return pl, p1, p2, dl
+    # Get3dPoints(out ext1, out ext2, out arrow1, out arrow2, out dimline, out text)
+    for args in ((), tuple(rg.Point3d.Unset for _ in range(6))):
+        try:
+            r = d.Get3dPoints(*args)
+            if r[0]:
+                return pl, r[1], r[2], r[5]
+        except Exception:
+            pass
+    a = _get2d(d, NAMES_P1)
+    b = _get2d(d, NAMES_P2)
+    c = _get2d(d, NAMES_DL)
+    if a is None or b is None or c is None:
+        raise Exception("Không đọc được điểm của dim (phiên bản RhinoCommon lạ).")
+    return pl, pl.PointAt(a.X, a.Y), pl.PointAt(b.X, b.Y), pl.PointAt(c.X, c.Y)
 
 
 def to2d(pl, pt):
@@ -85,19 +122,16 @@ def replace(obj, geo):
 def apply(obj, d, pl, p1, p2, dl, check_value=True):
     old = d.NumericValue
     ok = False
-    try:
-        d.DefPoint1 = to2d(pl, p1)
-        d.DefPoint2 = to2d(pl, p2)
-        d.DimensionLinePoint = to2d(pl, dl)
-        ok = True
-    except Exception:
-        ok = False
+    ok = (_set2d(d, NAMES_P1, to2d(pl, p1)) and
+          _set2d(d, NAMES_P2, to2d(pl, p2)) and
+          _set2d(d, NAMES_DL, to2d(pl, dl)))
     if not ok:
         try:
             ok = d.AdjustFromPoints(pl, p1, p2, dl, 0.0)
         except Exception:
             ok = False
     if not ok:
+        print("Không ghi được điểm mới cho dim.")
         return False
     if check_value and abs(d.NumericValue - old) > max(TOL, abs(old) * 1e-9):
         print("Bỏ qua 1 dim vì số đo bị thay đổi ({:.4f} -> {:.4f}).".format(old, d.NumericValue))
