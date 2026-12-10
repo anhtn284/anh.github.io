@@ -98,45 +98,84 @@ def to2d(pl, pt):
     return rg.Point2d(res[1], res[2])
 
 
-def replace(obj, geo):
-    """Thay hình học của object (thử các overload có trong Rhino 7/8)."""
+def write_back(obj, geo):
+    """Ghi dim mới vào file: thêm dim mới (giữ layer, màu...) rồi xoá dim cũ.
+    RhinoCommon không có ObjectTable.Replace cho dimension."""
     table = sc.doc.Objects
-    try:
-        if table.Replace(Rhino.DocObjects.ObjRef(sc.doc, obj.Id), geo, True):
-            return True
-    except Exception:
-        pass
-    try:
-        if table.Replace(obj.Id, geo):
-            return True
-    except Exception:
-        pass
-    # phương án cuối: thêm mới với cùng thuộc tính rồi xoá cái cũ
     new_id = table.Add(geo, obj.Attributes)
-    if new_id != System.Guid.Empty:
-        table.Delete(obj, True)
-        return True
-    return False
+    if new_id == System.Guid.Empty:
+        return False
+    table.Delete(obj, True)
+    return True
 
 
-def apply(obj, d, pl, p1, p2, dl, check_value=True):
-    old = d.NumericValue
-    ok = False
-    ok = (_set2d(d, NAMES_P1, to2d(pl, p1)) and
-          _set2d(d, NAMES_P2, to2d(pl, p2)) and
-          _set2d(d, NAMES_DL, to2d(pl, dl)))
-    if not ok:
+def _close(a, b, tol):
+    return a.DistanceTo(b) <= tol
+
+
+def _verify(cand, p1, p2, dl, value):
+    """Kiểm tra dim sau khi sửa có đúng chân dim / đường dim / số đo không."""
+    try:
+        pl, q1, q2, qdl = dim_points(cand)
+    except Exception:
+        return False
+    tol = max(TOL * 10, 1e-6)
+    if not (_close(q1, p1, tol) and _close(q2, p2, tol)):
+        return False
+    if abs((qdl - dl) * pl.YAxis) > tol:
+        return False
+    return abs(cand.NumericValue - value) <= max(tol, abs(value) * 1e-9)
+
+
+def _try_setters(d, p1, p2, dl):
+    # đọc lại d.Plane trước mỗi lần gán vì Rhino có thể dời gốc plane theo chân dim 1
+    _set2d(d, NAMES_P1, to2d(d.Plane, p1))
+    _set2d(d, NAMES_P2, to2d(d.Plane, p2))
+    _set2d(d, NAMES_DL, to2d(d.Plane, dl))
+    _set2d(d, NAMES_P1, to2d(d.Plane, p1))
+    return d
+
+
+def _try_setlocations(d, p1, p2, dl):
+    pl = d.Plane
+    d.SetLocations(to2d(pl, p1), to2d(pl, p2), to2d(pl, dl))
+    return d
+
+
+def _try_create(d, p1, p2, dl):
+    pl = d.Plane
+    parent = sc.doc.DimStyles.FindId(d.DimensionStyleId) or sc.doc.DimStyles.Current
+    new = rg.LinearDimension.Create(d.AnnotationType, parent, pl, pl.XAxis,
+                                    p1, p2, dl, 0.0)
+    if new is None:
+        return None
+    try:
+        new.DimensionStyleId = d.DimensionStyleId
+        new.SetOverrideDimStyle(d.GetDimensionStyle(parent))
+    except Exception:
+        pass
+    try:
+        new.RichText = d.RichText  # giữ chữ ghi đè (nếu có)
+    except Exception:
+        pass
+    return new
+
+
+def apply(obj, d, pl, p1, p2, dl):
+    """d: bản sao dim gốc. p1, p2, dl: toạ độ 3D mong muốn."""
+    value = d.NumericValue
+    errors = []
+    for fn in (_try_setters, _try_setlocations, _try_create):
         try:
-            ok = d.AdjustFromPoints(pl, p1, p2, dl, 0.0)
-        except Exception:
-            ok = False
-    if not ok:
-        print("Không ghi được điểm mới cho dim.")
-        return False
-    if check_value and abs(d.NumericValue - old) > max(TOL, abs(old) * 1e-9):
-        print("Bỏ qua 1 dim vì số đo bị thay đổi ({:.4f} -> {:.4f}).".format(old, d.NumericValue))
-        return False
-    return replace(obj, d)
+            cand = fn(d.Duplicate(), p1, p2, dl)
+        except Exception as e:
+            errors.append("{}: {}".format(fn.__name__, e))
+            continue
+        if cand is not None and _verify(cand, p1, p2, dl, value):
+            return write_back(obj, cand)
+        errors.append("{}: sai vị trí".format(fn.__name__))
+    print("Không sửa được 1 dim -> " + " | ".join(errors))
+    return False
 
 
 def s_of(pt, origin, axis):
@@ -308,7 +347,7 @@ def cmd_resettext():
             d.UseDefaultTextPoint = True
         except Exception:
             continue
-        if replace(obj, d):
+        if write_back(obj, d):
             n += 1
     finish(n, len(dims), "ResetText")
 
