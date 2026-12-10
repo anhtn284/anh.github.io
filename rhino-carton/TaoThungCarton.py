@@ -1651,6 +1651,7 @@ if IN_RHINO:
             if opened:
                 apply_state(find_carton(cid), True, k, rg.Vector3d.Zero)
                 set_tape(cid, P, False, k, rg.Vector3d.Zero, layers["tape"])
+                ids = [i for i in ids if rs.IsObject(i)]   # băng keo nắp vừa bị xoá → bỏ id cũ
             params["opened"] = opened
             params["info"] = {"name": name, "board": o["board"], "inner": list(r["inner"]),
                               "outer": list(r["outer"]), "sum": r["sum"], "limit": o["limit"],
