@@ -5,7 +5,7 @@ DimTools cho Rhino 8 - chỉnh sửa và sắp xếp kích thước (dim) cho g�
 Lấy ý tưởng từ các LISP "cut dim" / "cắt chân dim" / DIMSPACE của AutoCAD.
 
 Các chức năng (chọn trên dòng lệnh):
-  CutDim    : Cắt / kéo chân dim về một đường (curve hoặc 2 điểm)  ~ LISP cắt chân dim
+  CutDim    : Chọn dim, click 1 điểm -> chân dim cắt/kéo bằng nhau tại điểm đó
   FixExt    : Chân dim dài cố định tính từ đường dim (chân dim đều nhau)
   AlignDim  : Đưa đường dim của nhiều dim về thẳng hàng qua 1 điểm
   SpaceDim  : Xếp các dim song song thành từng tầng cách đều nhau  ~ DIMSPACE
@@ -150,85 +150,32 @@ def finish(n, total, name):
 
 
 # ----------------------------------------------------------------- CutDim
-def pick_cut_curve():
-    gid = rs.GetObject("Chọn đường cắt chân dim (Enter = chọn 2 điểm)",
-                       filter=rs.filter.curve)
-    if gid:
-        return rs.coercecurve(gid).DuplicateCurve()
-    a = rs.GetPoint("Điểm đầu của đường cắt")
-    if not a:
-        return None
-    b = rs.GetPoint("Điểm cuối của đường cắt", a)
-    if not b:
-        return None
-    return rg.LineCurve(a, b)
-
-
-def cut_point(crv, pl, pt, dl):
-    """Giao điểm của đường gióng (qua pt, song song trục Y của dim) với crv."""
-    crv_p = rg.Curve.ProjectToPlane(crv, pl)
-    if crv_p is None:
-        return None
-    bb = crv_p.GetBoundingBox(True)
-    big = bb.Diagonal.Length + pt.DistanceTo(bb.Center) + dl.DistanceTo(pt) + 1.0
-    y = pl.YAxis
-    ln = rg.LineCurve(pt - y * big, pt + y * big)
-    events = rg.Intersect.Intersection.CurveCurve(crv_p, ln, TOL, TOL)
-    best = None
-    for ev in events or []:
-        if not ev.IsPoint:
-            continue
-        q = ev.PointA
-        if best is None or q.DistanceTo(pt) < best.DistanceTo(pt):
-            best = q
-    return best
-
-
 def cmd_cutdim():
+    """Chọn dim -> click 1 điểm -> chân dim cắt (hoặc kéo) bằng nhau tại điểm đó.
+    Mỗi dim dùng phương đường gióng của chính nó, nên dim khác hướng
+    cũng có chân dim nằm đúng tại vị trí click."""
     dims = get_dims("Chọn các dim cần cắt chân")
     if not dims:
         return
-    crv = pick_cut_curve()
-    if crv is None:
+    pt = rs.GetPoint("Click điểm cắt chân dim")
+    if not pt:
         return
-    modes = ["Both", "TrimOnly", "ExtendOnly"]
-    mode = rs.GetString("Chế độ (Both = cắt + kéo dài)", sticky("cutmode", "Both"), modes)
-    if mode not in modes:
-        return
-    set_sticky("cutmode", mode)
-    gap = rs.GetReal("Khoảng hở chân dim so với đường cắt", sticky("cutgap", 0.0))
-    if gap is None:
-        return
-    set_sticky("cutgap", gap)
-
     n = 0
     for obj, d in dims:
         pl, p1, p2, dl = dim_points(d)
         y = pl.YAxis
-        new_pts = []
+        s_new = s_of(pl.ClosestPoint(pt), dl, y)
+        pts = []
         changed = False
         for p in (p1, p2):
-            q = cut_point(crv, pl, p, dl)
-            if q is None:
-                new_pts.append(p)
-                continue
             s0 = s_of(p, dl, y)
-            s1 = s_of(q, dl, y)
-            if s0 != 0 and s1 * s0 > 0:
-                # khoảng hở: dịch về phía đường dim
-                s1 = s1 - gap if s1 > 0 else s1 + gap
-            if s0 == 0 or s1 * s0 <= 0:
-                new_pts.append(p)  # điểm cắt nằm bên kia đường dim -> bỏ qua
+            # bỏ qua nếu điểm click nằm bên kia đường dim
+            if abs(s0) < TOL or s_new * s0 <= 0:
+                pts.append(p)
                 continue
-            if mode == "TrimOnly" and abs(s1) >= abs(s0):
-                new_pts.append(p)
-                continue
-            if mode == "ExtendOnly" and abs(s1) <= abs(s0):
-                new_pts.append(p)
-                continue
-            new_pts.append(p + y * (s1 - s0))
+            pts.append(p + y * (s_new - s0))
             changed = True
-        if changed and apply(obj, d, pl, new_pts[0], new_pts[1], dl):
+        if changed and apply(obj, d, pl, pts[0], pts[1], dl):
             n += 1
     finish(n, len(dims), "CutDim")
 

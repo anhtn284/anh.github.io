@@ -13,7 +13,7 @@ Script Python 3 để chỉnh và sắp xếp kích thước (Linear dimension) 
 ## Chức năng
 | Tùy chọn | Việc nó làm |
 |---|---|
-| **CutDim** | Cắt hoặc kéo chân dim (đường gióng) về một curve, hoặc về đường tạm qua 2 điểm. Chế độ: `Both`, `TrimOnly`, `ExtendOnly`. Có thể để khoảng hở so với đường cắt. |
+| **CutDim** | Chọn các dim rồi click 1 điểm: toàn bộ chân dim được cắt (hoặc kéo) bằng nhau tại điểm đó. Dim khác hướng thì mỗi dim có chân dim nằm tại vị trí click theo phương của nó. |
 | **FixExt** | Làm mọi chân dim dài bằng nhau, tính từ đường dim. |
 | **AlignDim** | Dời đường dim của các dim đã chọn để cùng đi qua 1 điểm (thẳng hàng). |
 | **SpaceDim** | Chọn 1 dim gốc, rồi xếp các dim song song thành tầng cách đều nhau. Các dim nối tiếp nằm cùng một đường được giữ chung một tầng. Sắp theo `Position` (vị trí hiện tại) hoặc `Length` (dim ngắn nằm trong). |
