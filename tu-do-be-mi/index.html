@@ -10,7 +10,7 @@
   <meta name="theme-color" content="#ffc6e0">
   <meta name="format-detection" content="telephone=no">
   <title>Tủ Đồ Bé Mi – Game thời trang cho bé</title>
-  <meta name="claude:search" content="Game thời trang thay đồ cho bé gái 3–5 tuổi với nhân vật chibi anime tên Mi và mèo Mochi. Bé chọn tóc, váy, giày, mũ và đồ cầm tay theo 8 chủ đề như đi biển, trời mưa, đi ngủ, dạ hội để nhận sao, hình dán và đồ mới. Đồ họa pastel, có giọng đọc tiếng Việt, album ảnh và sổ hình dán. Dress-up game for kids.">
+  <meta name="claude:search" content="Game thời trang thay đồ cho bé gái 3–5 tuổi với nhân vật chibi anime tên Mi và mèo Mochi. Bé phối váy hoặc áo quần, giày, mũ và đồ cầm tay theo 8 chủ đề như đi biển, trời mưa, đi ngủ, dạ hội để nhận sao, váy thưởng và xu tim, rồi mặc thử và mua váy mới trong cửa hàng. Đồ họa pastel, có giọng đọc tiếng Việt, album ảnh và sổ hình dán. Dress-up game for kids.">
   <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="icon" type="image/png" href="icon-180.png">
   <link rel="manifest" href="manifest.json">
@@ -39,6 +39,7 @@
       <div class="homeBtns">
         <button id="btnPlay" class="big b-play"><i>⭐</i><span>Thử thách</span></button>
         <button id="btnFree" class="big b-free"><i>👗</i><span>Tự do</span></button>
+        <button id="btnShop" class="big b-shop"><i>🛍️</i><span>Cửa hàng</span></button>
         <button id="btnBook" class="big b-book"><i>📒</i><span>Hình dán</span></button>
         <button id="btnAlbum" class="big b-album"><i>📸</i><span>Album</span></button>
       </div>
@@ -46,6 +47,7 @@
     <button id="btnGift" class="giftBtn hidden" aria-label="Quà hôm nay">🎁</button>
     <div class="homeFoot">
       <span id="homeStars" class="pill">⭐ 0 / 24</span>
+      <span class="pill coins"><i class="coin"></i><b class="coinN">0</b></span>
       <button id="btnParent" class="parentBtn"><span class="ring"></span>👪 Người lớn <small>(giữ 2 giây)</small></button>
     </div>
   </section>
@@ -56,6 +58,7 @@
       <button class="round" data-go="home" aria-label="Về nhà">🏠</button>
       <div class="title">⭐ Thử thách</div>
       <span id="mapStars" class="pill">⭐ 0</span>
+      <span class="pill coins"><i class="coin"></i><b class="coinN">0</b></span>
     </div>
     <div id="mapPath" class="mapPath"></div>
   </section>
@@ -65,6 +68,7 @@
     <div class="topbar">
       <button id="btnBack" class="round" aria-label="Quay lại">🏠</button>
       <div id="themeBadge" class="title"></div>
+      <span class="pill coins"><i class="coin"></i><b class="coinN">0</b></span>
       <button id="btnMusic" class="round" aria-label="Nhạc">🎵</button>
     </div>
     <div class="playMain">
@@ -74,7 +78,7 @@
           <div id="bubble" class="bubble hidden"></div>
           <div id="mascot" class="mascot"></div>
         </div>
-        <div id="sparkles"></div>
+        <div id="sparkles" class="sparkBox"></div>
       </div>
       <div class="tray">
         <div id="tabs" class="tabs"></div>
@@ -83,6 +87,30 @@
           <button id="btnSnap" class="act snap hidden" aria-label="Chụp ảnh">📸</button>
           <button id="btnDone" class="act done" aria-label="Xong">✔</button>
         </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CỬA HÀNG -->
+  <section id="shop" class="screen">
+    <div class="topbar">
+      <button class="round" data-go="home" aria-label="Về nhà">🏠</button>
+      <div class="title">🛍️ Cửa hàng</div>
+      <span class="pill coins"><i class="coin"></i><b class="coinN">0</b></span>
+    </div>
+    <div class="playMain">
+      <div class="stage">
+        <div id="shopDoll" class="doll"></div>
+        <div class="mascotWrap">
+          <div id="shopBubble" class="bubble hidden"></div>
+          <div id="shopMascot" class="mascot"></div>
+        </div>
+        <div id="shopSpark" class="sparkBox"></div>
+      </div>
+      <div class="tray">
+        <div id="shopTabs" class="tabs"></div>
+        <div id="shopItems" class="items shopItems"></div>
+        <div class="trayBtns"><button id="btnBuy" class="act buy hidden" aria-label="Mua"></button></div>
       </div>
     </div>
   </section>
@@ -113,6 +141,7 @@
       <div id="resPhoto" class="resPhoto"></div>
       <div id="judges" class="judges"></div>
       <div id="resStars" class="resStars"></div>
+      <div id="resCoins" class="resCoins"></div>
       <div id="resCheck" class="resCheck"></div>
       <div class="resBtns">
         <button id="resRetry" class="act retry" aria-label="Chơi lại">🔄</button>

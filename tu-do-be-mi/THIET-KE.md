@@ -37,27 +37,57 @@ Game thời trang cho bé gái **3–5 tuổi**. Bé chọn trang phục cho b�
 
 ```
 Bản đồ → Mochi (mèo) giới thiệu chủ đề bằng hình và giọng nói
-       → Bé chọn: Tóc · Váy · Giày · Mũ/Nơ · Đồ cầm tay
+       → Bé chọn: Tóc · Váy liền HOẶC Áo + Quần/chân váy · Giày · Mũ/Nơ · Đồ cầm tay
        → Bấm ✔ → Mi xoay một vòng, "chụp ảnh" tách!
        → 3 bạn giám khảo giơ tim → nhận 1–3 sao
        → Bảng kiểm bằng hình: món nào hợp (✔), món nào nên chọn
-       → Mở quà: hình dán + đồ mới
+       → Nhận xu tim 🪙 + mở quà (hình dán, váy mới)
+       → Mang xu tới 🛍️ Cửa hàng: mặc thử → mua váy, giày, phụ kiện
 ```
 
 ### 8 chủ đề thử thách
 
-| # | Chủ đề | Đồ phù hợp | Quà khi đạt 3 sao |
+| # | Chủ đề | Đồ phù hợp (váy liền hoặc áo + quần) | Váy thưởng khi đạt 3 sao |
 |---|---|---|---|
-| 1 | ☀️ Đi biển | Đồ bơi, dép xăng-đan, mũ rơm, xô cát | Váy tiên cá |
-| 2 | ☔ Trời mưa | Áo mưa, ủng, mũ mưa, ô | Tai mèo |
-| 3 | ❄️ Tuyết rơi | Áo bông, bốt lông, mũ len, ca cacao | Mèo con |
-| 4 | 🌙 Đi ngủ | Đồ ngủ, dép thỏ, mũ ngủ, gấu bông | Sừng kỳ lân |
-| 5 | 🎒 Đi học | Đồng phục, giày búp bê, nơ đỏ, sách | Gậy sao |
-| 6 | ⚽ Thể thao | Đồ thể thao, giày thể thao, băng đô, bóng | Váy phép thuật |
-| 7 | 🎂 Sinh nhật | Váy tutu, giày búp bê, mũ tiệc, bóng bay | Váy cầu vồng |
-| 8 | 👑 Dạ hội công chúa | Váy công chúa, giày pha lê, vương miện, đũa phép | Vòng hoa |
+| 1 | ☀️ Đi biển | Đồ bơi *hoặc* áo hai dây + quần đùi, dép xăng-đan, mũ rơm, xô cát | Váy tiên cá |
+| 2 | ☔ Trời mưa | Áo mưa, ủng, mũ mưa, ô | Váy cầu vồng |
+| 3 | ❄️ Tuyết rơi | Áo bông *hoặc* áo len + quần ấm, bốt lông, mũ len, ca cacao | Váy công chúa băng giá |
+| 4 | 🌙 Đi ngủ | Đồ ngủ, dép thỏ, mũ ngủ, gấu bông | Váy ánh trăng |
+| 5 | 🎒 Đi học | Đồng phục *hoặc* áo sơ mi nơ + chân váy xếp ly, giày búp bê, nơ đỏ, sách | Váy hoa anh đào |
+| 6 | ⚽ Thể thao | Đồ thể thao *hoặc* áo phông + quần đùi, giày thể thao, băng đô, bóng | Váy phép thuật |
+| 7 | 🎂 Sinh nhật | Váy xòe *hoặc* áo ren + chân váy tutu, giày búp bê, mũ tiệc, bóng bay | Váy bánh kem |
+| 8 | 👑 Dạ hội công chúa | Váy công chúa, giày pha lê, vương miện, đũa phép | Váy nữ hoàng vàng |
 
-**Chấm sao** (4 món được chấm: váy, giày, mũ, đồ cầm): đúng 4 món được ⭐⭐⭐, đúng 2–3 món được ⭐⭐, đúng 0–1 món vẫn được ⭐. Tóc là phần tự do sáng tạo, không chấm điểm.
+**Chấm sao** (4 ô được chấm: trang phục, giày, mũ, đồ cầm): đúng 4 ô được ⭐⭐⭐, đúng 2–3 ô được ⭐⭐, đúng 0–1 ô vẫn được ⭐. Ô trang phục đúng khi váy liền hợp chủ đề, hoặc **cả áo và quần** đều hợp. Tóc là phần tự do sáng tạo, không chấm điểm.
+
+---
+
+## 3b. Xu tim và Cửa hàng
+
+**Kiếm xu tim 🪙** (con số nhỏ, dễ đếm với bé):
+
+| Cách nhận | Số xu |
+|---|---|
+| Bắt đầu chơi | 20 (đủ mua ngay một váy để bé hiểu "xu dùng để mua đồ") |
+| Mỗi sao trong một lần chơi (chơi lại vẫn được) | 5 / sao → 5, 10 hoặc 15 |
+| Lần đầu đạt 3 sao ở một chủ đề | +10 |
+| Hộp quà mỗi ngày | +10 |
+
+**Cửa hàng** (giá 10–40 xu):
+- 👗 **8 váy bán**: chấm bi (20), dâu tây (20), kẹo ngọt (25), áo dài đỏ (25), yukata (30), thiên nga (30), cánh bướm (35), nàng tiên (40).
+- 👟 **Giày**: ba lê, guốc gỗ (10), giày nơ tím, bốt lấp lánh (15).
+- 🎀 **Mũ, nơ**: kẹp sao, mũ nồi, hoa cài tóc (10), tai thỏ, tai mèo, vòng hoa (15), sừng kỳ lân (20).
+- 🧸 **Đồ cầm tay**: quạt, túi trái tim, kẹo cầu vồng (10), bó hoa (15), mèo con, gậy ngôi sao (20).
+- 8 **váy thưởng** (đẹp nhất) cũng nằm trong cửa hàng với dấu ⭐: bé mặc thử được nhưng **không mua được bằng xu**, chỉ có được khi đạt 3 sao. Nút ⭐ đưa bé thẳng tới bản đồ thử thách.
+
+**Thiết kế cho trẻ chưa biết đếm:**
+- **Mặc thử miễn phí**: chạm vào là Mi mặc ngay, bé thấy mình thích gì rồi mới mua.
+- Giá màu vàng là mua được, màu xám là chưa đủ xu. Nút giỏ hàng 🛒 xanh "thở" khi đủ xu.
+- Chưa đủ xu thì có **thanh tiến độ** (đã có bao nhiêu / cần bao nhiêu), kèm giọng đọc "Bé cần thêm 20 xu nữa, mình làm thử thách để nhận xu nhé!". Bé hiểu ngay phải làm gì.
+- Mua xong là Mi mặc luôn, có pháo giấy. Món mới hiện nhãn **MỚI** trong tủ đồ.
+- Trong chế độ Tự do, cuối mỗi ngăn tủ có ô 🛍️ dẫn tới cửa hàng.
+
+**Vòng lặp động lực:** thử thách → xu → mặc thử ở cửa hàng → "muốn váy nàng tiên" → chơi lại thử thách (đổi đồ để được nhiều sao hơn) → mua → khoe ảnh trong Album. Tổng giá cửa hàng khoảng 400 xu. Chơi lần đầu cả 8 chủ đề được khoảng 200 xu, nên bé có lý do quay lại chơi tiếp, nhưng mỗi lần chơi đều mua được thứ gì đó sau 1–3 lượt.
 
 ---
 
@@ -70,6 +100,7 @@ Bản đồ → Mochi (mèo) giới thiệu chủ đề bằng hình và giọng
 | **Thành công sớm** | Thử thách 1 dễ, ai cũng qua ngay. Không bao giờ có điểm 0 |
 | **Thấy mình tiến bộ** | Bảng kiểm bằng hình cho bé thấy còn thiếu món nào, nên bé muốn thử lại để đủ 3 sao |
 | **Sưu tầm** | Sổ hình dán 24 ô, thấy ô trống là muốn lấp cho đầy |
+| **Mục tiêu tự chọn** | Cửa hàng cho bé mặc thử trước, tự chọn "váy mơ ước", rồi tiết kiệm xu để mua |
 | **Tự hào và khoe với bố mẹ** | Album tự lưu ảnh Mi sau mỗi thử thách và khi bé bấm 📸 ở chế độ Tự do |
 | **Gắn bó nhân vật** | Mi chớp mắt, cười, nhún nhảy. Mèo Mochi đồng hành và khen bé |
 | **Lý do quay lại (lành mạnh)** | Quà mỗi ngày: một hộp quà 🎁 với 1 hình dán, không ép chơi lâu, không có chuỗi ngày bị mất |
@@ -79,9 +110,10 @@ Bản đồ → Mochi (mèo) giới thiệu chủ đề bằng hình và giọng
 1. **Tức thì**: tiếng pop, lấp lánh, lời khen, Mi vui; sau mỗi thử thách có pháo giấy và tim của giám khảo.
 2. **Sưu tầm**:
    - Lần đầu qua một chủ đề: hình dán chủ đề (🐚 🌈 ⛄ 🌙 ✏️ 🏅 🎂 👑).
-   - Đạt 3 sao: hình dán vàng (🐬 🐸 🐧 🦉 🐞 🦋 🦄 🐉) **và** một món đồ đặc biệt mới cho tủ đồ.
-   - Quà mỗi ngày: hình dán thú cưng (🐰 🐼 🦊 🐥 🐳 🍓 🧁 🌸).
-3. **Sáng tạo**: đồ đặc biệt mở khóa dùng được ở mọi chế độ. Ở chế độ Tự do bé chọn cảnh nền và chụp ảnh vào Album.
+   - Đạt 3 sao: hình dán vàng (🐬 🐸 🐧 🦉 🐞 🦋 🦄 🐉) **và** một **váy thưởng** mới, đẹp hơn váy thường.
+   - Quà mỗi ngày: hình dán thú cưng (🐰 🐼 🦊 🐥 🐳 🍓 🧁 🌸) + 10 xu tim.
+   - **Xu tim** sau mỗi lần chơi, dùng để mua váy, giày, phụ kiện trong cửa hàng.
+3. **Sáng tạo**: váy thưởng và đồ mua ở cửa hàng dùng được ở mọi chế độ. Bé phối váy liền hoặc áo + quần tùy thích. Ở chế độ Tự do bé chọn cảnh nền và chụp ảnh vào Album.
 
 > Phần thưởng là **đồ để chơi tiếp** (váy mới, hình dán, ảnh) chứ không phải điểm số. Như vậy bé cố gắng vì muốn sáng tạo thêm, không phải vì sợ thua.
 

@@ -276,17 +276,132 @@ const Art = (() => {
         `<path d="M226,280 m${(i * 4).toFixed(0)},0 a${4 + i * 4},${4 + i * 4} 0 1,1 -${(8 + i * 8)},0" fill="none" stroke="${c}" stroke-width="4"/>`).join('') + hand(),
   };
 
+  /* ---------------- ĐỒ MỚI: váy cửa hàng / váy phần thưởng / áo / quần ---------------- */
+  const flake = (x, y, r, col = '#fff') => L(`M${x - r},${y} L${x + r},${y} M${x - r * .5},${y - r * .87} L${x + r * .5},${y + r * .87} M${x - r * .5},${y + r * .87} L${x + r * .5},${y - r * .87}`, col, 2.5);
+  const fl = (x, y, r, c, ctr = '#ffe066') => [0, 1, 2, 3, 4].map(k => Cf(x + Math.cos(k * 1.2566 - 1.57) * r * .55, y + Math.sin(k * 1.2566 - 1.57) * r * .55, r * .5, c)).join('') + Cf(x, y, r * .3, ctr);
+  const flO = (x, y, r, c) => [0, 1, 2, 3, 4].map(k => C(x + Math.cos(k * 1.2566 - 1.57) * r * .55, y + Math.sin(k * 1.2566 - 1.57) * r * .55, r * .5, c)).join('') + C(x, y, r * .3, '#ffe066');
+  const ball = (hem, w, c, ex = '') => P(`M122,326 Q150,338 178,326 C${178 + w * .4},${326 + (hem - 326) * .35} ${150 + w},${hem - 40} ${150 + w},${hem} Q150,${hem + 22} ${150 - w},${hem} C${150 - w},${hem - 40} ${122 - w * .4},${326 + (hem - 326) * .35} 122,326Z`, c, ex);
+  const bowAt = (x, y, s, c) => P(`M${x},${y} L${x - s},${y - s * .6} L${x - s},${y + s * .6}Z`, c) + P(`M${x},${y} L${x + s},${y - s * .6} L${x + s},${y + s * .6}Z`, c) + C(x, y, s * .3, c);
+  const topBody = c => P('M119,248 Q150,258 181,248 L182,364 Q150,374 118,364 Z', c);
+  const waist = c => P('M120,336 Q150,342 180,336 L182,392 L118,392Z', c);
+
+  Object.assign(DRESS, {
+    icequeen: () => sleeve('#e6f6ff', '#fff') + bodice('#9fd8ff') + ball(540, 88, '#c9ecff') + ball(486, 50, '#9fd8ff') +
+      L('M122,328 Q150,340 178,328', '#fff', 4) + flake(150, 296, 10) + flake(110, 470, 9) + flake(190, 500, 9) + flake(150, 420, 8) + flake(80, 524, 7) + flake(220, 526, 7) + flake(130, 380, 6) + flake(172, 370, 6),
+    moon: () => puff('#6c70d8') + bodice('#3b3f8f') + ball(466, 80, '#4b4fb0') + F('M74,458 Q150,482 226,458 L228,468 Q150,490 72,468Z', '#8f94ff') +
+      star(110, 400, 7, '#fff59a') + star(186, 382, 8, '#fff59a') + star(150, 440, 6, '#fff59a') + star(204, 438, 5, '#fff59a') + star(94, 448, 5, '#fff59a') +
+      P('M146,272 A15,15 0 1,0 164,296 A12,12 0 1,1 146,272Z', '#fff59a') + twinkle(130, 360, 5) + twinkle(170, 420, 5) + twinkle(120, 440, 4),
+    sakura: () => puff('#ffc4dc') + bodice('#fff') + skirt('#ffb3d1', 432, 52) + fl(128, 372, 14, '#fff') + fl(172, 392, 14, '#fff') + fl(146, 414, 12, '#fff') + fl(106, 412, 10, '#fff') + fl(194, 420, 10, '#fff') +
+      P('M122,326 Q150,336 178,326 L178,338 Q150,348 122,338Z', '#ff7eb6') + fl(150, 290, 12, '#ffb3d1'),
+    cupcake: () => puff('#ffc4dc') + bodice('#ff9ec7') + P('M110,372 L190,372 L180,432 Q150,440 120,432 Z', '#9fe0c8') +
+      L('M122,378 L128,432 M136,378 L140,434 M150,378 L150,436 M164,378 L160,434 M178,378 L172,432', '#5fbfa0', 2.5) +
+      P('M118,326 Q150,336 182,326 C200,340 206,360 200,378 Q188,388 176,378 Q164,390 150,380 Q136,390 124,378 Q112,388 100,378 C94,360 100,340 118,326Z', '#fff0f6') +
+      [['#ff6b6b', 122, 346], ['#5cb8ff', 140, 360], ['#ffe066', 160, 344], ['#7fdc6f', 176, 360], ['#a98bff', 150, 352], ['#ff9a3c', 112, 364], ['#5cb8ff', 186, 348]].map(([c, x, y]) => L(`M${x},${y} l6,-4`, c, 4)).join('') +
+      C(150, 274, 9, '#e8424f') + L('M150,265 Q156,252 166,250', '#4fa37a', 3) + Cf(147, 271, 3, '#fff'),
+    golden: () => sym(P('M124,262 C100,258 92,276 98,294 Q114,300 130,290 Z', '#fff3c4')) + bodice('#ffd66b') + ball(546, 98, '#fff3c4') + ball(500, 58, '#ffd66b') +
+      L('M60,540 Q150,566 240,540', '#ffd66b', 5) + L('M94,496 Q150,512 206,496', '#fff', 3) + dots([[100, 470], [200, 470], [80, 520], [220, 520], [150, 530], [120, 400], [180, 400]], '#fff', 4) +
+      L('M130,256 Q150,272 170,256', '#fff', 3) + C(150, 272, 7, '#ff5c95') + twinkle(110, 430, 8) + twinkle(194, 440, 8) + twinkle(150, 470, 9) + twinkle(76, 500, 7) + twinkle(226, 506, 7),
+    strawberry: () => sym(P('M126,250 C108,244 96,262 104,284 C114,280 124,270 128,258Z', '#5ccf74')) + bodice('#ff5c7a') +
+      P('M122,326 Q150,336 178,326 L198,414 Q188,426 176,416 Q164,428 150,418 Q136,428 124,416 Q112,426 102,414 Z', '#ff5c7a') +
+      [[132, 290], [166, 300], [148, 318], [130, 360], [168, 352], [150, 380], [118, 396], [184, 394], [140, 404], [162, 406], [112, 370], [188, 372]].map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="2.5" ry="4" fill="#ffe066"/>`).join('') +
+      P('M128,248 L138,268 L150,252 L162,268 L172,248 Q150,260 128,248Z', '#5ccf74'),
+    butterfly: () => puff('#e2d7ff') + bodice('#b79cff') + skirt('#d7b8ff', 428, 54) + skirt('#b79cff', 396, 38) +
+      P('M150,296 C140,282 128,288 134,300 C128,312 142,314 150,304 C158,314 172,312 166,300 C172,288 160,282 150,296Z', '#ff9ec7') + twinkle(116, 410, 6) + twinkle(184, 404, 6),
+    candy: () => puff('#bdf0e6') + bodice('#ffb3d1') +
+      `<clipPath id="cpCandy"><path d="M122,326 Q150,336 178,326 L202,424 Q150,438 98,424 Z"/></clipPath><g clip-path="url(#cpCandy)">` +
+      Array.from({ length: 9 }, (_, i) => `<rect x="${92 + i * 13}" y="320" width="7" height="120" fill="#fff"/>`).join('') + `</g>` +
+      P('M122,326 Q150,336 178,326 L202,424 Q150,438 98,424 Z', 'none') + F('M122,326 Q150,336 178,326 L202,424 Q150,438 98,424 Z', '#ffb3d1', 'opacity=".55"') +
+      P('M98,420 Q110,432 122,426 Q136,438 150,430 Q164,438 178,426 Q190,432 202,420 L204,432 Q150,450 96,432Z', '#fff') +
+      bowAt(150, 330, 16, '#7fdcd0') + bowAt(150, 262, 9, '#7fdcd0') + bowAt(112, 412, 7, '#7fdcd0') + bowAt(188, 412, 7, '#7fdcd0'),
+    swan: () => sym(L('M132,262 L128,246', '#fff', 5)) + P('M122,260 Q150,272 178,260 L178,334 Q150,342 122,334 Z', '#fff') +
+      P('M120,330 Q150,340 180,330 L236,362 L214,366 L226,378 L200,374 L204,388 L176,378 L168,392 L150,382 L132,392 L124,378 L96,388 L100,374 L74,378 L86,366 L64,362 Z', '#fff') +
+      P('M124,332 Q150,342 176,332 L210,356 L186,362 L170,372 L150,364 L130,372 L114,362 L90,356 Z', '#f0f2ff') +
+      dots([[130, 270], [140, 276], [150, 278], [160, 276], [170, 270]], '#d6dcff', 3) + twinkle(150, 300, 8, '#d6dcff') + twinkle(120, 352, 5, '#d6dcff') + twinkle(184, 350, 5, '#d6dcff'),
+    fairy: () => sym(P('M126,250 C112,240 96,254 100,280 C112,278 124,268 128,258Z', '#9fe8b8')) + bodice('#7fdcc0') +
+      P('M122,326 Q150,336 178,326 L208,424 L190,406 L178,432 L162,410 L150,438 L138,410 L122,432 L110,406 L92,424 Z', '#9fe8b8') +
+      P('M124,328 Q150,338 176,328 L192,396 L174,384 L162,404 L150,390 L138,404 L126,384 L108,396 Z', '#c9f5d9') +
+      flO(150, 330, 14, '#ff9ec7') + twinkle(116, 400, 6) + twinkle(186, 396, 6),
+    yukata: () => sym(P('M124,254 C104,262 92,300 86,330 L80,362 L110,368 L118,320Z', '#3d5bb5')) +
+      P('M119,248 L181,248 L190,522 Q150,532 110,522 Z', '#3d5bb5') +
+      L('M128,248 L162,330 M172,248 L146,300', '#fff', 6) +
+      fl(124, 400, 14, '#ffb3d1') + fl(172, 450, 14, '#ffb3d1') + fl(134, 488, 11, '#fff') + fl(168, 380, 10, '#fff') + fl(98, 320, 10, '#ffb3d1') + M(fl(98, 320, 10, '#ffb3d1')) +
+      P('M115,316 L185,316 L187,352 L113,352Z', '#ff7eb6') + L('M114,334 L186,334', '#ffd94a', 3) + bowAt(150, 334, 13, '#ffd94a'),
+    aodai: () => pants('#fff', 528) + sleeve('#e8424f', '#ffd66b') +
+      P('M120,248 Q150,256 180,248 L180,338 L194,508 Q150,518 106,508 L120,338 Z', '#e8424f') +
+      F('M120,346 L112,430 L126,430Z', '#fff') + F('M180,346 L188,430 L174,430Z', '#fff') +
+      P('M137,240 L163,240 L163,256 Q150,260 137,256Z', '#ffd66b') + L('M163,252 Q174,262 178,278', '#ffd66b', 3) +
+      fl(150, 300, 14, '#ffd66b', '#e8424f') + fl(130, 440, 12, '#ffd66b', '#e8424f') + fl(170, 470, 10, '#ffd66b', '#e8424f') + fl(162, 380, 8, '#ffd66b', '#e8424f'),
+    polka: () => puff('#ff5c7a') + bodice('#ff5c7a') + skirt('#ff5c7a', 428, 52) +
+      dots([[130, 284], [168, 290], [148, 316], [120, 362], [150, 360], [180, 362], [108, 400], [136, 392], [164, 392], [192, 400], [150, 418], [122, 420], [178, 420]], '#fff', 5) +
+      sym(P('M150,252 C140,264 124,268 120,252 Q136,246 150,252Z', '#fff')) + bowAt(150, 258, 9, '#3a2a40') +
+      P('M122,326 Q150,336 178,326 L178,338 Q150,348 122,338Z', '#3a2a40'),
+  });
+  const BACK = {
+    butterfly: () => sym(P('M142,286 C96,196 26,214 36,276 C44,320 102,318 142,300Z', '#d7b8ff') + P('M142,306 C100,320 58,356 76,388 C98,412 130,360 144,316Z', '#ffb3d1') +
+      Cf(78, 266, 13, '#fff', 'opacity=".6"') + Cf(90, 362, 8, '#fff', 'opacity=".6"')),
+    fairy: () => sym(P('M142,290 C108,196 44,186 44,240 C44,292 108,302 142,302Z', '#c9f5ef', 'opacity=".9"') + P('M142,308 C108,320 66,358 84,386 C104,408 132,352 144,316Z', '#c9f5ef', 'opacity=".9"') +
+      L('M138,294 C110,250 78,230 62,236', '#fff', 2) + twinkle(70, 250, 6)),
+    golden: () => P('M124,252 C90,330 70,440 54,548 Q150,574 246,548 C230,440 210,330 176,252Z', '#ff9ec7'),
+  };
+  const TOP = {
+    tee: () => sym(P('M124,250 C104,250 96,264 98,290 L124,292 Z', '#ffb3d1')) + topBody('#ffb3d1') + P('M138,250 Q150,262 162,250', '#fff') + heart(150, 306, 12, '#ff5c95'),
+    tank: () => sym(L('M132,262 L130,246', '#7fdcd0', 6)) + P('M122,262 Q150,272 178,262 L180,362 Q150,370 120,362Z', '#7fdcd0') +
+      L('M122,290 Q150,298 178,290 M121,318 Q150,326 179,318 M120,344 Q150,352 180,344', '#fff', 4),
+    blouse: () => puff('#fff') + topBody('#fff') + sym(P('M150,254 C142,268 126,270 122,252 Q136,246 150,254Z', '#ffe6f1')) + bowAt(150, 264, 10, '#ff7eb6') + dots([[150, 300], [150, 324], [150, 348]], '#ffb3d1', 3.5),
+    sweater: () => sleeve('#ffd66b', '#f2b705') + P('M118,248 Q150,258 182,248 L184,368 Q150,378 116,368Z', '#ffd66b') + P('M116,360 Q150,370 184,360 L184,374 Q150,384 116,374Z', '#f2b705') +
+      L('M124,298 l8,8 l8,-8 l8,8 l8,-8 l8,8 l8,-8 l4,4', '#fff', 3) + heart(150, 330, 11, '#ff7eb6'),
+    hoodie: () => P('M116,252 C108,222 192,222 184,252 Q150,264 116,252Z', '#9b80ef') + sleeve('#b79cff', '#9b80ef') +
+      P('M118,248 Q150,258 182,248 L184,368 Q150,378 116,368Z', '#b79cff') + P('M126,330 L174,330 L178,360 L122,360Z', '#9b80ef') + L('M142,256 L140,288 M158,256 L160,288', '#fff', 3),
+    lace: () => puff('#ffd3e6') + P('M120,248 Q150,258 180,248 L181,354 Q150,362 119,354Z', '#ffd3e6') +
+      Array.from({ length: 7 }, (_, i) => Cf(124 + i * 8.7, 357 + Math.sin(i) * 1.5, 4.5, '#fff')).join('') + heart(150, 300, 10, '#ff7eb6') + twinkle(130, 330, 5) + twinkle(172, 322, 5),
+  };
+  const BOTTOM = {
+    shorts: () => P('M120,336 Q150,342 180,336 L188,404 L154,406 L150,382 L146,406 L112,404 Z', '#5cb8ff') + L('M114,398 L146,400 M154,400 L186,398', '#fff', 3),
+    jeans: () => pants('#5a86d6', 522) + waist('#5a86d6') + L('M150,360 L150,392', '#3d64b0', 2) + L('M124,350 Q132,356 140,350 M160,350 Q168,356 176,350', '#3d64b0', 2),
+    pleated: () => P('M120,336 Q150,342 180,336 L200,426 Q150,436 100,426 Z', '#2f4a8a') +
+      L('M108,394 Q150,402 192,394 M104,412 Q150,420 196,412', '#e8424f', 3) + L('M134,342 L124,430 M150,344 L150,432 M166,342 L176,430', '#1d3266', 2.5),
+    tutu: () => P('M118,336 Q150,344 182,336 C204,356 214,380 212,402 Q196,412 182,402 Q166,416 150,404 Q134,416 118,402 Q104,412 88,402 C86,380 96,356 118,336Z', '#ffc4dc') +
+      P('M120,336 Q150,344 180,336 C196,354 200,372 198,388 Q186,396 174,388 Q162,398 150,390 Q138,398 126,388 Q114,396 102,388 C100,372 104,354 120,336Z', '#ffa8cd') + twinkle(120, 380, 6) + twinkle(178, 376, 6),
+    warm: () => pants('#ff9ec4', 522) + waist('#ff9ec4') + dots([[134, 420], [140, 470], [164, 440], [160, 494], [132, 500]], '#fff', 4),
+    leggings: () => pants('#5b4a8a', 526) + waist('#5b4a8a') + sym(L('M127,394 L125,520', '#ff7eb6', 3)),
+  };
+  Object.assign(SHOES, {
+    ballet: () => sym(L('M128,534 L144,508 M142,534 L128,508', '#ff9ec7', 3) + P('M118,546 Q118,532 132,532 Q146,532 148,544 L146,550 L118,550Z', '#ffb3d1') + C(132, 532, 3, '#ff7eb6')),
+    bowheels: () => sym(L('M144,550 L146,562', '#8b6fe0', 4) + P('M116,546 Q120,530 134,532 Q146,534 148,546 L146,552 L118,552Z', '#b79cff') + bowAt(132, 532, 7, '#ff7eb6')),
+    sparkle: () => sym(P('M120,494 L146,494 L148,540 Q152,554 140,556 L114,556 Q108,544 120,538 Z', '#fff') + star(133, 516, 7, '#ffe066') + twinkle(124, 544, 4, '#ffd94a')),
+    geta: () => sym(L('M122,554 L122,561 M144,554 L144,561', '#8a5c3c', 4) + P('M117,546 L149,546 L149,554 L117,554Z', '#c8834a') + L('M124,546 L133,532 L143,546', '#e8424f', 4)),
+  });
+  Object.assign(HEAD, {
+    bunnyband: () => sym(P('M110,76 C92,18 104,-4 120,6 C132,16 130,48 126,72Z', '#fff') + F('M113,66 C102,28 108,14 117,18 C124,26 124,48 122,64Z', '#ffb3d1')) +
+      L('M84,104 Q150,52 216,104', O, 12) + L('M84,104 Q150,52 216,104', '#fff', 7),
+    beret: () => P('M76,96 C64,46 214,28 238,76 C246,92 232,102 220,98 Q150,74 80,104 Z', '#e8424f') + L('M160,40 L163,30', O, 4) + L('M96,86 Q150,64 206,80', '#c42e3c', 3),
+    starclips: () => star(198, 86, 13, '#ffe066') + star(216, 114, 10, '#ff9ec7') + star(182, 110, 8, '#9fe0ff'),
+    hairflower: () => P('M212,104 Q232,116 238,132', 'none') + L('M210,100 Q226,120 226,140', '#ffd94a', 3) + Cf(226, 142, 4, '#ff7eb6') +
+      flO(206, 86, 34, '#ff8fc8') + P('M222,104 C236,100 244,110 236,118 C228,120 222,112 222,104Z', '#5ccf74'),
+  });
+  Object.assign(HAND, {
+    handbag: () => L('M196,378 Q222,352 240,392', O, 3) + heart(220, 404, 20, '#ff7eb6') + C(220, 398, 3.5, '#ffd94a') + hand(),
+    fan: () => P('M204,372 L176,324 A56,56 0 0,1 232,324 Z', '#ffb3d1') + L('M204,372 L190,318 M204,372 L204,316 M204,372 L218,318', '#e86a9c', 2) +
+      fl(204, 334, 12, '#fff') + hand(),
+    bouquet: () => L('M204,372 L190,336 M206,370 L206,330 M208,372 L222,336', '#4fa37a', 4) +
+      flO(186, 324, 20, '#ff8fc8') + flO(222, 322, 20, '#ffe066') + flO(204, 310, 22, '#b7a4ff') +
+      P('M190,350 L222,350 L212,392 L200,392Z', '#fff') + bowAt(206, 372, 8, '#ff7eb6') + hand(),
+  });
+
   /* ---------------- BÚP BÊ ---------------- */
   function doll(o, opts = {}) {
     const mood = opts.mood || 'smile';
-    const dress = DRESS[o.dress] || DRESS.basic;
+    let clothes, back = '';
+    if (o.dress && DRESS[o.dress]) { clothes = DRESS[o.dress](); if (BACK[o.dress]) back = BACK[o.dress](); }
+    else if (o.top || o.bottom) clothes = (BOTTOM[o.bottom] || BOTTOM.jeans)() + (TOP[o.top] || TOP.tee)();
+    else clothes = DRESS.basic();
     const vb = opts.viewBox || '-30 -20 360 600';
     return `<svg viewBox="${vb}" xmlns="http://www.w3.org/2000/svg" class="dollsvg">` +
       `<ellipse cx="150" cy="560" rx="80" ry="12" fill="rgba(60,20,50,.18)"/>` +
       `<g class="dollbody">` +
-      hairBack(o.hair, o.hairColor) + body() +
+      hairBack(o.hair, o.hairColor) + back + body() +
       (o.shoes && SHOES[o.shoes] ? SHOES[o.shoes]() : '') +
-      dress() +
+      clothes +
       (o.hand && HAND[o.hand] ? HAND[o.hand]() : '') +
       `<g class="head">` + face(mood) + hairFront(o.hair, o.hairColor) +
       (o.head && HEAD[o.head] ? HEAD[o.head]() : '') + `</g>` +
@@ -294,11 +409,13 @@ const Art = (() => {
   }
 
   // Hình thu nhỏ cho từng món
-  const BOX = { dress: '50 236 200 330', shoes: '96 478 108 90', head: '30 -20 250 200', hand: '170 160 160 280' };
-  const BOX_ITEM = { gown: '40 236 220 330', mermaid: '70 236 160 330', umbrella: '178 160 150 240', balloon: '190 160 110 220', nightcap: '50 10 230 200', partyhat: '90 -25 130 120', unicorn: '70 -20 160 120', tiara: '95 5 110 80', ribbon: '140 30 110 90', flowers: '40 50 220 110', bucket: '180 330 100 120', cocoa: '176 306 72 100', teddy: '188 320 80 100', ball: '192 362 74 74', book: '184 340 72 90', kitten: '186 318 90 110', wand: '194 256 104 124', starwand: '194 256 84 124', lollipop: '188 244 80 136' };
+  const BOX = { top: '84 222 132 160', bottom: '86 326 128 210', dress: '50 236 200 330', shoes: '96 478 108 90', head: '30 -20 250 200', hand: '170 160 160 280' };
+  const BOX_ITEM = { gown: '40 236 220 330', mermaid: '70 236 160 330', umbrella: '178 160 150 240', balloon: '190 160 110 220', nightcap: '50 10 230 200', partyhat: '90 -25 130 120', unicorn: '70 -20 160 120', tiara: '95 5 110 80', ribbon: '140 30 110 90', flowers: '40 50 220 110', icequeen: '40 236 220 330', moon: '60 236 180 260', golden: '30 236 240 340', yukata: '70 236 160 300', aodai: '74 236 152 300', swan: '58 236 184 170', butterfly: '30 200 240 240', fairy: '40 200 220 240', warm: '96 326 108 210', jeans: '96 326 108 210', leggings: '96 326 108 210', shorts: '100 326 100 90', tutu: '80 326 140 100', pleated: '92 326 116 116', bunnyband: '70 -10 160 130', beret: '60 20 190 100', starclips: '166 66 66 64', hairflower: '160 40 90 110', handbag: '186 360 64 72', fan: '170 300 70 80', bouquet: '170 280 76 116', ballet: '96 500 108 64', sparkle: '96 478 108 90', bucket: '180 330 100 120', cocoa: '176 306 72 100', teddy: '188 320 80 100', ball: '192 362 74 74', book: '184 340 72 90', kitten: '186 318 90 110', wand: '194 256 104 124', starwand: '194 256 84 124', lollipop: '188 244 80 136' };
   function itemThumb(cat, id) {
     let inner;
-    if (cat === 'dress') inner = DRESS[id]();
+    if (cat === 'dress') inner = (BACK[id] ? BACK[id]() : '') + DRESS[id]();
+    else if (cat === 'top') inner = TOP[id]();
+    else if (cat === 'bottom') inner = BOTTOM[id]();
     else if (cat === 'shoes') inner = SHOES[id]();
     else if (cat === 'head') inner = HEAD[id]();
     else inner = HAND[id]().replace(hand(), '');
@@ -374,6 +491,14 @@ const Art = (() => {
       [[40, 90, '#ff6b9e'], [70, 70, '#5cb8ff'], [340, 80, '#ffe066'], [370, 100, '#a98bff']].map(([x, y, c]) => `<path d="M${x},${y + 26} q4,40 -6,80" stroke="#aaa" fill="none"/><ellipse cx="${x}" cy="${y}" rx="20" ry="25" fill="${c}"/>`).join('') +
       `<rect y="215" width="400" height="85" fill="#c7a3e8"/><rect x="290" y="170" width="90" height="50" rx="6" fill="#fff"/><rect x="302" y="140" width="66" height="34" rx="6" fill="#ff9ec7"/><rect x="302" y="150" width="66" height="6" fill="#fff"/>` +
       [315, 335, 355].map(x => `<rect x="${x - 2}" y="124" width="4" height="16" fill="#5cb8ff"/><path d="M${x},116 q4,6 0,9 q-4,-3 0,-9" fill="#ffb347"/>`).join('') },
+    shop: { name: 'Cửa hàng', svg: () => sky('#ffe0ef', '#ffd0e6') +
+      Array.from({ length: 10 }, (_, i) => `<rect x="${i * 40}" y="0" width="20" height="215" fill="#ffc8e0" opacity=".5"/>`).join('') +
+      `<path d="M0,0 L400,0 L400,24 Q380,40 360,24 Q340,40 320,24 Q300,40 280,24 Q260,40 240,24 Q220,40 200,24 Q180,40 160,24 Q140,40 120,24 Q100,40 80,24 Q60,40 40,24 Q20,40 0,24Z" fill="#ff7eb6"/>` +
+      `<line x1="14" y1="70" x2="150" y2="70" stroke="#c9a0b8" stroke-width="5"/>` +
+      ['#ff9ec7', '#9fd8ff', '#ffe066', '#b79cff', '#7fdcc0'].map((c, i) => `<path d="M${30 + i * 26},70 l0,8 l-12,10 l-4,50 l32,0 l-4,-50 l-12,-10z" fill="${c}" stroke="#fff" stroke-width="2"/>`).join('') +
+      `<ellipse cx="340" cy="120" rx="38" ry="62" fill="#e6f6ff" stroke="#ffd94a" stroke-width="7"/><path d="M322,90 l20,-16 M318,108 l32,-26" stroke="#fff" stroke-width="5"/>` +
+      `<rect y="210" width="400" height="90" fill="#f3c6a5"/>` + Array.from({ length: 8 }, (_, i) => `<rect x="${i * 50 + (i % 2) * 0}" y="${210 + (i % 2) * 45}" width="50" height="45" fill="#ebb791"/>`).join('') +
+      `<rect x="250" y="170" width="140" height="44" rx="6" fill="#fff" stroke="#ff9ec7" stroke-width="3"/><circle cx="276" cy="160" r="12" fill="#ff7eb6"/><rect x="300" y="146" width="28" height="24" rx="4" fill="#b79cff"/>` },
     castle: { name: 'Lâu đài', svg: () => sky('#5b3f9e', '#c78fe0') +
       Array.from({ length: 18 }, (_, i) => `<circle cx="${(i * 89) % 400}" cy="${(i * 37) % 120 + 8}" r="${1 + (i % 3)}" fill="#fff"/>`).join('') +
       `<g fill="#e8d6ff"><rect x="40" y="90" width="50" height="130"/><rect x="310" y="90" width="50" height="130"/><rect x="120" y="60" width="160" height="160"/></g>` +
@@ -387,5 +512,5 @@ const Art = (() => {
     return `<svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg">${s.svg()}</svg>`;
   }
 
-  return { doll, itemThumb, hairThumb, mochi, scene, star, HAIR, HAIR_COLORS, DRESS, SHOES, HEAD, HAND, SCENES };
+  return { TOP, BOTTOM, doll, itemThumb, hairThumb, mochi, scene, star, HAIR, HAIR_COLORS, DRESS, SHOES, HEAD, HAND, SCENES };
 })();

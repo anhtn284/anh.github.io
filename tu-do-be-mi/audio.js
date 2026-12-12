@@ -36,6 +36,8 @@ const Snd = (() => {
     shutter: () => { tone(2000, 0, 0.04, 'square', 0.12); tone(900, 0.06, 0.05, 'square', 0.1); },
     lock: () => { tone(330, 0, 0.12, 'triangle', 0.2); tone(262, 0.12, 0.18, 'triangle', 0.2); },
     gift: () => [67, 71, 74, 79, 83, 86, 91].forEach((n, i) => tone(N(n), i * 0.07, 0.35, 'triangle', 0.18)),
+    coin: () => { tone(1568, 0, 0.07, 'square', 0.06); tone(2093, 0.05, 0.16, 'triangle', 0.14); },
+    buy: () => { [0, .08, .16].forEach((t, i) => tone(1568 + i * 260, t, 0.12, 'triangle', 0.16)); [72, 76, 79, 84].forEach(n => tone(N(n), 0.3, 0.7, 'triangle', 0.16)); },
     yawn: () => tone(500, 0, 0.9, 'sine', 0.2, null, 220),
   };
   // Nhạc hộp nhạc nhẹ nhàng (ngũ cung), lặp lại
