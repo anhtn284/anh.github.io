@@ -492,7 +492,13 @@
   $('#optBreak').addEventListener('change', e => { S.opt.brk = +e.target.value; playMs = 0; save(); });
   $('#optClose').addEventListener('click', () => $('#parentOv').classList.add('hidden'));
   $('#optReset').addEventListener('click', () => {
-    if (!confirm('Xóa toàn bộ sao, hình dán, đồ đã mở và album?')) return;
+    const r = $('#optReset');
+    if (!r.dataset.armed) {
+      r.dataset.armed = '1'; r.textContent = 'Bấm lần nữa để xóa hết';
+      clearTimeout(r.t); r.t = setTimeout(() => { delete r.dataset.armed; r.textContent = 'Xóa tiến trình'; }, 3000);
+      return;
+    }
+    delete r.dataset.armed; r.textContent = 'Xóa tiến trình';
     const opt = S.opt; S = clone(DEF); S.opt = opt; save();
     $('#parentOv').classList.add('hidden'); show('home');
   });
