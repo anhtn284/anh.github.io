@@ -35,12 +35,12 @@
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
   const paid = it => !!(it.reward || it.price);
   const owns = it => !paid(it) || S.unlocked.includes(it.id);
-  const isNew = it => paid(it) && owns(it) && !S.seen.includes(it.id);
+  const isNew = it => (paid(it) || it.gift) && owns(it) && !S.seen.includes(it.id);
 
   // Mặc một món lên bộ đồ o (váy liền thay cho áo + quần và ngược lại)
   function equip(o, cat, id, toggle = true) {
     if (cat === 'dress') { o.dress = id; o.top = o.bottom = null; }
-    else if (cat === 'top' || cat === 'bottom') { o[cat] = id; o.dress = null; o.top = o.top || 'tee'; o.bottom = o.bottom || 'jeans'; }
+    else if (cat === 'top' || cat === 'bottom') { o[cat] = id; o.dress = null; o.top = o.top || (id === 'overalls' ? 'blouse' : 'tee'); o.bottom = o.bottom || 'jeans'; }
     else o[cat] = (toggle && o[cat] === id) ? null : id;
   }
 

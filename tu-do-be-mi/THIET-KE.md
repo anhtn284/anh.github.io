@@ -114,6 +114,7 @@ Bản đồ → Mochi (mèo) giới thiệu chủ đề bằng hình và giọng
    - Quà mỗi ngày: hình dán thú cưng (🐰 🐼 🦊 🐥 🐳 🍓 🧁 🌸) + 10 xu tim.
    - **Xu tim** sau mỗi lần chơi, dùng để mua váy, giày, phụ kiện trong cửa hàng.
 3. **Sáng tạo**: váy thưởng và đồ mua ở cửa hàng dùng được ở mọi chế độ. Bé phối váy liền hoặc áo + quần tùy thích. Ở chế độ Tự do bé chọn cảnh nền và chụp ảnh vào Album.
+   - **Quần yếm đỏ của bé**: vẽ lại theo chiếc quần yếm kaki đỏ ngoài đời của bé (quai bản to, túi vuông ở yếm, ống rộng, gấu xắn). Có sẵn từ đầu, mặc khoác ngoài bất kỳ áo nào, hợp chủ đề Đi học và Thể thao. Bé thấy đồ thật của mình trong game nên thích phối đồ hơn.
 
 > Phần thưởng là **đồ để chơi tiếp** (váy mới, hình dán, ảnh) chứ không phải điểm số. Như vậy bé cố gắng vì muốn sáng tạo thêm, không phải vì sợ thua.
 

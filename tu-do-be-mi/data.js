@@ -42,6 +42,7 @@ const DATA = (() => {
       { id: 'lace', name: 'áo ren', tags: ['party'] },
     ],
     bottom: [
+      { id: 'overalls', name: 'quần yếm đỏ', tags: ['school', 'sport'], gift: true },
       { id: 'jeans', name: 'quần bò', tags: [] },
       { id: 'shorts', name: 'quần đùi', tags: ['beach', 'sport'] },
       { id: 'pleated', name: 'chân váy xếp ly', tags: ['school'] },

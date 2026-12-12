@@ -381,6 +381,7 @@ const Art = (() => {
       sym(P('M150,252 C140,264 124,268 120,252 Q136,246 150,252Z', '#fff')) + bowAt(150, 258, 9, '#3a2a40') +
       P('M122,326 Q150,336 178,326 L178,338 Q150,348 122,338Z', '#3a2a40'),
   });
+  const OVER = { overalls: true };
   const BACK = {
     butterfly: () => sym(P('M142,286 C96,196 26,214 36,276 C44,320 102,318 142,300Z', '#d7b8ff') + P('M142,306 C100,320 58,356 76,388 C98,412 130,360 144,316Z', '#ffb3d1') +
       Cf(78, 266, 13, '#fff', 'opacity=".6"') + Cf(90, 362, 8, '#fff', 'opacity=".6"')),
@@ -400,7 +401,18 @@ const Art = (() => {
     lace: () => puff('#ffd3e6') + P('M120,248 Q150,258 180,248 L181,354 Q150,362 119,354Z', '#ffd3e6') +
       Array.from({ length: 7 }, (_, i) => Cf(124 + i * 8.7, 357 + Math.sin(i) * 1.5, 4.5, '#fff')).join('') + heart(150, 300, 10, '#ff7eb6') + twinkle(130, 330, 5) + twinkle(172, 322, 5),
   };
+  const RED = '#c8344c', RED_SH = '#a52640', RED_L = '#dc5068';
   const BOTTOM = {
+    // quần yếm đỏ (theo quần áo thật của bé): mặc khoác ngoài áo
+    overalls: () => sym(limb(140, 390, 138, 500, 34, RED) + L('M134,404 L132,496', RED_SH, 1.6, 'opacity=".6"')) +
+      sym(P('M118,494 Q138,488 158,494 L158,514 Q138,520 118,514 Z', RED_L) + L('M120,504 Q138,499 156,504', RED_SH, 1.5, 'stroke-dasharray="3 3"')) +
+      P('M127,286 L173,286 L175,332 Q184,338 186,352 L188,404 Q170,410 156,404 L150,392 L144,404 Q130,410 112,404 L114,352 Q116,338 125,332 Z', RED) +
+      sym(P('M127,290 L121,250 Q128,244 135,248 L140,290Z', RED) + L('M126,256 L131,288', RED_SH, 1.4, 'stroke-dasharray="3 3"') +
+        C(133, 292, 4, '#f2c86a') + L('M131,292 l4,0', '#b88a30', 1.2)) +
+      L('M130,292 L170,292 M126,334 Q150,342 174,334', RED_SH, 1.5, 'stroke-dasharray="3 3"') +
+      P('M136,300 L164,300 L164,328 Q150,332 136,328 Z', RED) + L('M139,306 L161,306', RED_SH, 1.5, 'stroke-dasharray="3 3"') +
+      L('M150,342 L150,392', RED_SH, 1.6) +
+      L('M118,360 l14,-14 M120,382 l20,-20 M160,382 l20,-20 M168,358 l12,-12 M124,450 l10,-10 M166,450 l10,-10', '#fff', 1.2, 'opacity=".18"'),
     shorts: () => P('M120,336 Q150,342 180,336 L188,404 L154,406 L150,382 L146,406 L112,404 Z', '#5cb8ff') + L('M114,398 L146,400 M154,400 L186,398', '#fff', 3),
     jeans: () => pants('#5a86d6', 522) + waist('#5a86d6') + L('M150,360 L150,392', '#3d64b0', 2) + L('M124,350 Q132,356 140,350 M160,350 Q168,356 176,350', '#3d64b0', 2),
     pleated: () => P('M120,336 Q150,342 180,336 L200,426 Q150,436 100,426 Z', '#2f4a8a') +
@@ -442,7 +454,9 @@ const Art = (() => {
     const mood = opts.mood || 'smile';
     let clothes, back = '';
     if (o.dress && DRESS[o.dress]) { clothes = DRESS[o.dress](); if (BACK[o.dress]) back = BACK[o.dress](); }
-    else if (o.top || o.bottom) clothes = (BOTTOM[o.bottom] || BOTTOM.jeans)() + (TOP[o.top] || TOP.tee)();
+    else if (o.top || o.bottom) clothes = OVER[o.bottom]
+      ? (TOP[o.top] || TOP.blouse)() + BOTTOM[o.bottom]()          // quần yếm mặc ngoài áo
+      : (BOTTOM[o.bottom] || BOTTOM.jeans)() + (TOP[o.top] || TOP.tee)();
     else clothes = DRESS.basic();
     const vb = opts.viewBox || '-30 -20 360 600';
     return `<svg viewBox="${vb}" xmlns="http://www.w3.org/2000/svg" class="dollsvg">` +
@@ -459,7 +473,7 @@ const Art = (() => {
 
   // Hình thu nhỏ cho từng món
   const BOX = { top: '84 222 132 160', bottom: '86 326 128 210', dress: '50 236 200 330', shoes: '96 478 108 90', head: '30 -20 250 200', hand: '170 160 160 280' };
-  const BOX_ITEM = { gown: '40 236 220 330', mermaid: '70 236 160 330', umbrella: '178 160 150 240', balloon: '190 160 110 220', nightcap: '50 10 230 200', partyhat: '90 -25 130 120', unicorn: '70 -20 160 120', tiara: '95 5 110 80', ribbon: '140 30 110 90', flowers: '40 50 220 110', icequeen: '40 236 220 330', moon: '60 236 180 260', golden: '30 236 240 340', yukata: '70 236 160 300', aodai: '74 236 152 300', swan: '58 236 184 170', butterfly: '30 200 240 240', fairy: '40 200 220 240', warm: '96 326 108 210', jeans: '96 326 108 210', leggings: '96 326 108 210', shorts: '100 326 100 90', tutu: '80 326 140 100', pleated: '92 326 116 116', bunnyband: '70 -10 160 130', beret: '60 20 190 100', starclips: '166 66 66 64', hairflower: '160 40 90 110', handbag: '186 360 64 72', bunnyplush: '196 286 70 136', fan: '170 300 70 80', bouquet: '170 280 76 116', ballet: '96 500 108 64', sparkle: '96 478 108 90', bucket: '180 330 100 120', cocoa: '176 306 72 100', teddy: '188 320 80 100', ball: '192 362 74 74', book: '184 340 72 90', kitten: '186 318 90 110', wand: '194 256 104 124', starwand: '194 256 84 124', lollipop: '188 244 80 136' };
+  const BOX_ITEM = { gown: '40 236 220 330', mermaid: '70 236 160 330', umbrella: '178 160 150 240', balloon: '190 160 110 220', nightcap: '50 10 230 200', partyhat: '90 -25 130 120', unicorn: '70 -20 160 120', tiara: '95 5 110 80', ribbon: '140 30 110 90', flowers: '40 50 220 110', icequeen: '40 236 220 330', moon: '60 236 180 260', golden: '30 236 240 340', yukata: '70 236 160 300', aodai: '74 236 152 300', swan: '58 236 184 170', butterfly: '30 200 240 240', fairy: '40 200 220 240', warm: '96 326 108 210', jeans: '96 326 108 210', leggings: '96 326 108 210', shorts: '100 326 100 90', overalls: '96 238 108 290', tutu: '80 326 140 100', pleated: '92 326 116 116', bunnyband: '70 -10 160 130', beret: '60 20 190 100', starclips: '166 66 66 64', hairflower: '160 40 90 110', handbag: '186 360 64 72', bunnyplush: '196 286 70 136', fan: '170 300 70 80', bouquet: '170 280 76 116', ballet: '96 500 108 64', sparkle: '96 478 108 90', bucket: '180 330 100 120', cocoa: '176 306 72 100', teddy: '188 320 80 100', ball: '192 362 74 74', book: '184 340 72 90', kitten: '186 318 90 110', wand: '194 256 104 124', starwand: '194 256 84 124', lollipop: '188 244 80 136' };
   function itemThumb(cat, id) {
     let inner;
     if (cat === 'dress') inner = (BACK[id] ? BACK[id]() : '') + DRESS[id]();
