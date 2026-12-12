@@ -127,6 +127,19 @@ Bản đồ → Mochi (mèo) giới thiệu chủ đề bằng hình và giọng
 
 ---
 
+## 5b. Phong cách hình ảnh: kawaii pastel
+
+Chọn theo kiểu tranh **kawaii** (bé gái ôm thỏ bông, màu pastel). Tránh các kiểu anime dáng người lớn, tông tối, gothic, hở vai hay biểu cảm quyến rũ.
+
+- **Tỉ lệ chibi**: đầu to, người nhỏ, dáng trẻ con, để bé thấy Mi là "bạn" chứ không phải người lớn.
+- **Mắt** nhiều lớp: lòng trắng, mống mắt xanh tím chuyển màu, bóng mí trên, con ngươi, ánh sáng dưới đáy, đốm sáng to, đốm sáng hình ngôi sao, hàng mi cong có mi vểnh, nếp mí mắt.
+- **Tóc** chuyển màu (đỉnh sáng, ngọn ấm), viền cùng tông màu tóc thay vì viền đậm, mái tóc nhiều lọn nhọn, lọn tóc mai ôm mặt, vòng bóng tóc, một sợi tóc vểnh trên đỉnh đầu, và bóng mái in xuống trán.
+- **Má hồng** mờ dần, có nét gạch chéo kiểu anime. Miệng nhỏ hình "ω".
+- **Viền** màu tím hồng nhạt thay cho nâu đậm. Da màu đào sáng.
+- Kiểu tóc mặc định **tóc dài vàng kem thắt 2 nơ to**, ôm **thỏ bông**, nền **trái tim pastel**.
+- 5 kiểu tóc (dài thắt nơ, hai bím, dài, ngắn, búi) × 7 màu (vàng kem, hồng, nâu, tím, xanh, bạc, đen).
+- Nhân vật là thiết kế riêng của game, lấy cảm hứng phong cách, không sao chép tranh nào.
+
 ## 6. Kỹ thuật
 
 - HTML, CSS và JavaScript thuần, không thư viện. Đồ họa là **SVG vẽ bằng code** (nét viền đậm, đổ bóng kiểu cel-shading anime) nên sắc nét trên mọi màn hình.

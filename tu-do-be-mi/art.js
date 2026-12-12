@@ -1,8 +1,9 @@
 /* Đồ họa SVG phong cách chibi anime: Mi, trang phục, cảnh nền, mèo Mochi. */
 'use strict';
 const Art = (() => {
-  const O = '#6b4257';               // màu nét viền
-  const SKIN = '#ffe6d8', SKIN_SH = '#f7c8b4';
+  const O = '#8c5a7c';               // màu nét viền (mềm, kiểu kawaii)
+  const LASH = '#3a2548';            // màu mi mắt
+  const SKIN = '#fff0e6', SKIN_SH = '#f9cdbd';
 
   const P = (d, fill, ex = '') => `<path d="${d}" fill="${fill}" stroke="${O}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" ${ex}/>`;
   const F = (d, fill, ex = '') => `<path d="${d}" fill="${fill}" ${ex}/>`;   // không viền
@@ -25,84 +26,128 @@ const Art = (() => {
     }
     return `<path d="${d}Z" fill="${fill}" stroke="${O}" stroke-width="2.5" stroke-linejoin="round" ${ex}/>`;
   };
-  const twinkle = (x, y, s, col = '#fff') =>
-    F(`M${x},${y - s} Q${x + s * .18},${y - s * .18} ${x + s},${y} Q${x + s * .18},${y + s * .18} ${x},${y + s} Q${x - s * .18},${y + s * .18} ${x - s},${y} Q${x - s * .18},${y - s * .18} ${x},${y - s}Z`, col);
+  const twinkle = (x, y, s, col = '#fff', ex = '') =>
+    F(`M${x},${y - s} Q${x + s * .18},${y - s * .18} ${x + s},${y} Q${x + s * .18},${y + s * .18} ${x},${y + s} Q${x - s * .18},${y + s * .18} ${x - s},${y} Q${x - s * .18},${y - s * .18} ${x},${y - s}Z`, col, ex);
   const heart = (x, y, s, fill, ex = '') =>
     P(`M${x},${y + s * .9} C${x - s * 1.4},${y} ${x - s * .9},${y - s} ${x},${y - s * .35} C${x + s * .9},${y - s} ${x + s * 1.4},${y} ${x},${y + s * .9}Z`, fill, ex);
 
-  /* ---------------- MÀU TÓC ---------------- */
+  /* ---------------- MÀU TÓC (chuyển màu: l sáng ở đỉnh → b → e ở ngọn; s = nét & bóng) ---------------- */
   const HAIR_COLORS = {
-    pink:   { b: '#ff9ec7', s: '#e874a8', l: '#ffd3e6', name: 'hồng' },
-    brown:  { b: '#a8714f', s: '#7d4f35', l: '#d6a684', name: 'nâu' },
-    gold:   { b: '#ffd66b', s: '#e8a93c', l: '#fff0b8', name: 'vàng' },
-    purple: { b: '#b79cff', s: '#8b6fe0', l: '#e2d7ff', name: 'tím' },
-    mint:   { b: '#7fdcd0', s: '#45b3a6', l: '#c9f5ef', name: 'xanh' },
-    black:  { b: '#4a3a5c', s: '#2d2238', l: '#8c79a6', name: 'đen' },
+    gold:   { l: '#fffaea', b: '#ffe9b0', e: '#ffcfae', s: '#d9a66a', name: 'vàng kem' },
+    pink:   { l: '#ffe6f1', b: '#ffb6d6', e: '#f392c2', s: '#dc78aa', name: 'hồng' },
+    brown:  { l: '#d9ab8c', b: '#a8714f', e: '#8a5a40', s: '#6e4430', name: 'nâu' },
+    purple: { l: '#f1e9ff', b: '#cbb4ff', e: '#a58cf0', s: '#8a6fdc', name: 'tím' },
+    mint:   { l: '#e4fcf7', b: '#a2e8de', e: '#6fcfc2', s: '#41ab9e', name: 'xanh' },
+    silver: { l: '#ffffff', b: '#ecebf6', e: '#cfd0ea', s: '#9c9cc4', name: 'bạc' },
+    black:  { l: '#8f7caa', b: '#54436a', e: '#3b2e4c', s: '#2a2036', name: 'đen' },
   };
+  const hairKey = c => HAIR_COLORS[c] ? c : 'pink';
+  // gradient dùng chung (đặt vào <defs> toàn trang một lần)
+  function defs() {
+    return `<linearGradient id="gIris" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b2266"/><stop offset=".45" stop-color="#5560d6"/><stop offset=".8" stop-color="#8fb2ff"/><stop offset="1" stop-color="#d4e4ff"/></linearGradient>` +
+      `<linearGradient id="gGlass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e8f7ff"/><stop offset="1" stop-color="#9fd8ff"/></linearGradient>` +
+      `<clipPath id="cpFace"><path d="${FACE}"/></clipPath>` +
+      `<radialGradient id="gBlush"><stop offset="0" stop-color="#ff8fb3" stop-opacity=".75"/><stop offset="1" stop-color="#ff8fb3" stop-opacity="0"/></radialGradient>` +
+      Object.entries(HAIR_COLORS).map(([k, h]) =>
+        `<linearGradient id="gH-${k}" gradientUnits="userSpaceOnUse" x1="0" y1="40" x2="0" y2="430"><stop offset="0" stop-color="${h.l}"/><stop offset=".3" stop-color="${h.b}"/><stop offset="1" stop-color="${h.e}"/></linearGradient>`).join('');
+  }
 
   /* ---------------- TÓC ---------------- */
-  const BANGS = 'M66,172 C56,86 104,50 150,50 C196,50 244,86 234,172 L224,146 L216,176 L203,124 L190,160 L174,114 L160,150 L150,112 L136,152 L122,118 L108,164 L96,132 L82,180 Z';
-  const hairCap = h => P('M60,170 C50,70 110,44 150,44 C190,44 250,70 240,170 C240,198 224,212 196,220 L104,220 C76,212 60,198 60,170 Z', h.b);
+  const HP = (d, k, ex = '') => `<path d="${d}" fill="url(#gH-${k})" stroke="${HAIR_COLORS[k].s}" stroke-width="2.5" stroke-linejoin="round" ${ex}/>`;
+  const BANGS = 'M60,178 C48,74 110,44 150,44 C190,44 252,74 240,178 Q232,156 224,140 Q222,164 214,182 Q210,146 198,120 Q194,150 182,168 Q180,134 170,110 Q164,140 154,160 Q154,128 148,108 Q140,138 128,162 Q128,132 122,114 Q114,148 102,174 Q102,144 96,128 Q88,156 80,186 Q76,160 70,146 Q66,164 60,178Z';
+  const hairCap = k => HP('M58,170 C48,68 110,40 150,40 C190,40 252,68 242,170 C242,200 226,214 196,222 L104,222 C74,214 58,200 58,170 Z', k);
+  const sideLocks = k => sym(HP('M68,128 C54,184 58,236 72,276 Q76,288 84,282 Q82,270 86,262 C80,226 82,186 92,148 Z', k) +
+    L('M74,170 C70,206 72,236 78,262', HAIR_COLORS[k].s, 1.6, 'opacity=".5"'));
+  const bigBow = (x, y, s) =>
+    P(`M${x},${y} L${x - s * .5},${y + s * 1.6} L${x - s * .15},${y + s * 1.45} L${x - s * .05},${y + s * 1.7} L${x + s * .25},${y + s * .2}Z`, '#d9c4ff') +
+    P(`M${x},${y} L${x + s * .55},${y + s * 1.5} L${x + s * .2},${y + s * 1.4} L${x + s * .15},${y + s * 1.65} L${x - s * .2},${y + s * .2}Z`, '#e7d9ff') +
+    P(`M${x},${y - s * .1} C${x - s * .9},${y - s * 1.25} ${x - s * 1.75},${y - s * .3} ${x - s * 1.3},${y + s * .45} C${x - s * .9},${y + s * .85} ${x - s * .3},${y + s * .5} ${x},${y + s * .2}Z`, '#ffc2dc') +
+    P(`M${x},${y - s * .1} C${x + s * .9},${y - s * 1.25} ${x + s * 1.75},${y - s * .3} ${x + s * 1.3},${y + s * .45} C${x + s * .9},${y + s * .85} ${x + s * .3},${y + s * .5} ${x},${y + s * .2}Z`, '#ffc2dc') +
+    L(`M${x - s * .25},${y - s * .05} Q${x - s * .8},${y - s * .3} ${x - s * 1.1},${y + s * .35} M${x + s * .25},${y - s * .05} Q${x + s * .8},${y - s * .3} ${x + s * 1.1},${y + s * .35}`, '#f29cc4', 1.5) +
+    L(`M${x - s * .35},${y - s * .25} Q${x - s * .7},${y - s * .2} ${x - s * .85},${y + s * .05}`, '#fff', 2, 'opacity=".8"') +
+    E(x, y + 2, s * .28, s * .32, '#ff9cc8') + twinkle(x + s * .9, y - s * .7, s * .25);
+  const longBack = k => HP('M56,140 C38,250 46,340 62,424 Q84,410 100,426 Q124,408 150,424 Q176,408 200,426 Q216,410 238,424 C254,340 262,250 244,140 Z', k) +
+    sym(L('M68,230 C62,300 68,360 80,410 M90,250 C86,320 92,370 100,416', HAIR_COLORS[k].s, 1.8, 'opacity=".45"'));
+  const twinTail = k => sym(HP('M86,100 C18,124 8,250 30,346 C34,372 52,380 58,362 Q50,368 48,350 C46,300 56,250 76,212 C88,186 96,160 104,140 Z', k) +
+    L('M50,170 C34,230 36,300 46,346', HAIR_COLORS[k].s, 1.8, 'opacity=".5"'));
   const HAIR = {
+    ribbon: {
+      name: 'Tóc dài thắt nơ',
+      back: k => longBack(k) + hairCap(k),
+      front: k => sideLocks(k),
+      acc: () => bigBow(76, 98, 30) + M(bigBow(76, 98, 30)),
+    },
     twin: {
       name: 'Tóc hai bím',
-      back: h => sym(P('M84,104 C22,128 14,250 34,344 C40,372 64,370 62,344 C54,276 62,196 102,140 Z', h.b) +
-                     L('M52,180 C40,240 42,300 50,340', h.s, 4)) + hairCap(h),
-      front: h => sym(C(88, 110, 13, '#ff6f9f') + C(80, 98, 9, '#ff6f9f')),
+      back: k => twinTail(k) + hairCap(k),
+      front: k => sideLocks(k),
+      acc: () => sym(bigBow(84, 102, 20)),
     },
     long: {
       name: 'Tóc dài',
-      back: h => P('M58,140 C42,250 48,340 66,420 Q108,402 150,414 Q192,402 234,420 C252,340 258,250 242,140 Z', h.b) +
-                 sym(L('M70,240 C66,300 72,360 82,400', h.s, 4)) + hairCap(h),
-      front: h => sym(P('M72,140 C62,200 66,250 80,292 L96,276 C88,236 88,190 94,150 Z', h.b)),
+      back: k => longBack(k) + hairCap(k),
+      front: k => sideLocks(k),
+      acc: () => star(206, 92, 9, '#fff4a8'),
     },
     bob: {
       name: 'Tóc ngắn',
-      back: h => P('M58,140 C48,210 54,250 70,272 Q150,284 230,272 C246,250 252,210 242,140 Z', h.b) + hairCap(h),
-      front: h => sym(P('M70,140 C60,196 66,236 78,262 L98,248 C90,214 90,180 94,150 Z', h.b)),
+      back: k => HP('M56,140 C46,212 52,252 70,276 Q150,290 230,276 C248,252 254,212 244,140 Z', k) + hairCap(k),
+      front: k => sym(HP('M68,136 C58,196 64,236 78,266 L98,250 C90,214 90,180 94,150 Z', k)),
     },
     buns: {
       name: 'Tóc búi',
-      back: h => sym(C(82, 82, 38, h.b) + L('M64,70 Q82,58 100,70', h.s, 4)) +
-                 P('M60,140 C52,200 56,236 70,256 Q150,268 230,256 C244,236 248,200 240,140 Z', h.b) + hairCap(h),
-      front: h => sym(P('M112,66 Q94,92 104,108', 'none') + L('M100,62 Q112,50 120,58', '#ff6f9f', 7)),
+      back: k => sym(HP('M82,44 C44,44 40,100 66,114 C84,124 110,110 112,84 C114,60 102,44 82,44Z', k) + L('M62,70 Q82,56 102,70', HAIR_COLORS[k].s, 2, 'opacity=".5"')) +
+        HP('M58,140 C50,200 54,236 70,258 Q150,270 230,258 C246,236 250,200 242,140 Z', k) + hairCap(k),
+      front: k => sideLocks(k),
+      acc: () => sym(L('M96,50 Q110,42 120,52', '#ff9cc8', 6)),
     },
   };
   function hairFront(style, color) {
-    const h = HAIR_COLORS[color] || HAIR_COLORS.pink, st = HAIR[style] || HAIR.twin;
-    return P(BANGS, h.b) +
-      L('M98,98 Q150,66 202,98', h.l, 7, 'opacity=".85" stroke-dasharray="20 9"') +   // vòng bóng tóc kiểu anime
-      L('M150,58 L148,104 M120,70 L112,120 M180,70 L188,120', h.s, 3, 'opacity=".55"') +
-      st.front(h);
+    const k = hairKey(color), h = HAIR_COLORS[k], st = HAIR[style] || HAIR.ribbon;
+    return st.front(k) +
+      `<path d="${BANGS}" transform="translate(0,8)" fill="${SKIN_SH}" opacity=".5" clip-path="url(#cpFace)"/>` +   // bóng mái tóc trên trán
+      HP(BANGS, k) +
+      L('M104,74 Q118,92 116,124 M134,62 Q146,90 142,118 M166,62 Q156,90 160,124 M196,74 Q184,96 188,130', h.s, 1.6, 'opacity=".45"') +
+      L('M92,104 Q150,70 208,104', '#fff', 7, 'opacity=".55" stroke-dasharray="26 8"') +     // vòng bóng tóc
+      twinkle(118, 80, 5, '#fff', 'opacity=".9"') +
+      L('M150,46 C142,22 162,14 168,26', h.s, 3) + L('M150,46 C143,24 160,17 166,27', h.b, 1.6) +   // sợi tóc vểnh
+      (st.acc ? st.acc() : '');
   }
-  const hairBack = (style, color) => (HAIR[style] || HAIR.twin).back(HAIR_COLORS[color] || HAIR_COLORS.pink);
+  const hairBack = (style, color) => (HAIR[style] || HAIR.ribbon).back(hairKey(color));
 
   /* ---------------- MẶT ---------------- */
   function eye(cx, cy, flip) {
     const f = flip ? -1 : 1;
-    return `<g class="eye">` +
-      E(cx, cy + 2, 15, 19, 'url(#gIris)', 'stroke-width="2.5"') +
-      E(cx, cy + 5, 7, 9, '#3a1f45', 'stroke="none"') +
-      Cf(cx - 5 * f, cy - 5, 5.5, '#fff') + Cf(cx + 5 * f, cy + 9, 2.6, '#fff') +
-      L(`M${cx - 18 * f},${cy - 10} Q${cx},${cy - 26} ${cx + 18 * f},${cy - 12}`, O, 5) +
-      L(`M${cx - 17 * f},${cy - 11} L${cx - 25 * f},${cy - 17}`, O, 4) +
-      `</g>`;
+    return `<g transform="translate(${cx},${cy}) scale(1.16) translate(${-cx},${-cy})"><g class="eye">` +
+      `<ellipse cx="${cx}" cy="${cy + 2}" rx="18" ry="22" fill="#fff"/>` +
+      `<ellipse cx="${cx}" cy="${cy + 4}" rx="15.5" ry="19.5" fill="url(#gIris)" stroke="#2b2266" stroke-width="1.5"/>` +
+      F(`M${cx - 15.5},${cy + 3} A15.5,19.5 0 0,1 ${cx + 15.5},${cy + 3} Q${cx},${cy - 5} ${cx - 15.5},${cy + 3}Z`, '#1b1446', 'opacity=".45"') +
+      `<ellipse cx="${cx}" cy="${cy + 7}" rx="6" ry="8" fill="#1b1446"/>` +
+      `<ellipse cx="${cx}" cy="${cy + 16}" rx="9" ry="4.5" fill="#eaf2ff" opacity=".6"/>` +
+      `<ellipse cx="${cx - 6 * f}" cy="${cy - 2}" rx="5.5" ry="6.5" fill="#fff"/>` +
+      twinkle(cx + 6 * f, cy + 12, 4.5) + Cf(cx + 7 * f, cy - 5, 2, '#fff') +
+      F(`M${cx - 20 * f},${cy - 4} Q${cx - 6 * f},${cy - 25} ${cx + 17 * f},${cy - 15} Q${cx + 21 * f},${cy - 12} ${cx + 21 * f},${cy - 5} Q${cx + 8 * f},${cy - 19} ${cx - 20 * f},${cy - 2}Z`, LASH, 'stroke="' + LASH + '" stroke-width="2" stroke-linejoin="round"') +
+      L(`M${cx - 19 * f},${cy - 4} l${-8 * f},-3 M${cx - 17 * f},${cy - 9} l${-7 * f},-6 M${cx - 12 * f},${cy - 14} l${-4 * f},-6`, LASH, 2.4) +
+      L(`M${cx - 12 * f},${cy - 24} Q${cx},${cy - 30} ${cx + 12 * f},${cy - 25}`, '#d7a0b4', 1.5) +
+      L(`M${cx - 11 * f},${cy + 25} Q${cx},${cy + 28} ${cx + 9 * f},${cy + 24}`, '#c78da4', 1.5) +
+      `</g></g>`;
   }
+  const FACE = 'M68,150 C68,94 108,74 150,74 C192,74 232,94 232,150 C232,204 196,236 150,236 C104,236 68,204 68,150 Z';
   function face(mood) {
     let mouth;
-    if (mood === 'happy') mouth = P('M136,204 Q150,226 164,204 Z', '#f26b8a') + F('M142,214 Q150,222 158,214 Q150,210 142,214Z', '#ffb3c4');
-    else if (mood === 'sleepy') mouth = E(150, 210, 7, 9, '#f26b8a');
-    else mouth = L('M140,206 Q150,215 160,206', O, 3);
+    if (mood === 'happy') mouth = P('M140,209 Q150,227 160,209 Q150,213 140,209Z', '#f2708e', `stroke="#b94a6a" stroke-width="2"`) + F('M144,217 Q150,223 156,217 Q150,215 144,217Z', '#ffb3c4');
+    else if (mood === 'sleepy') mouth = `<ellipse cx="150" cy="211" rx="6" ry="8" fill="#f2708e" stroke="#b94a6a" stroke-width="2"/>`;
+    else mouth = L('M143,212 Q146.5,216 150,213 Q153.5,216 157,212', '#b94a6a', 2.2);
     const eyes = mood === 'sleepy'
-      ? L('M100,172 Q118,182 136,172', O, 5) + L('M164,172 Q182,182 200,172', O, 5)
-      : eye(118, 168, false) + eye(182, 168, true);
-    return P('M70,150 C70,96 108,76 150,76 C192,76 230,96 230,150 C230,200 196,234 150,234 C104,234 70,200 70,150 Z', SKIN) +
-      F('M80,190 C90,214 116,228 150,230 C120,222 96,210 80,190Z', SKIN_SH, 'opacity=".5"') +
+      ? L('M96,176 Q116,188 136,176', LASH, 4) + L('M164,176 Q184,188 204,176', LASH, 4) + L('M96,176 l-6,-3 M204,176 l6,-3', LASH, 2.4)
+      : eye(116, 170, false) + eye(184, 170, true);
+    return P(FACE, SKIN) +
+      F('M80,190 C90,214 116,228 150,232 C120,222 96,210 80,190Z', SKIN_SH, 'opacity=".45"') +
       eyes +
-      L('M104,136 Q116,130 128,135', O, 3) + L('M172,135 Q184,130 196,136', O, 3) +
-      `<ellipse cx="100" cy="198" rx="14" ry="7" fill="#ff8fb0" opacity=".55"/><ellipse cx="200" cy="198" rx="14" ry="7" fill="#ff8fb0" opacity=".55"/>` +
-      L('M92,196 l5,-5 M100,197 l5,-5', '#fff', 2, 'opacity=".8"') + L('M192,196 l5,-5 M200,197 l5,-5', '#fff', 2, 'opacity=".8"') +
-      F('M148,192 Q150,195 152,192', 'none', `stroke="${O}" stroke-width="2"`) +
+      L('M104,134 Q116,129 127,133', '#c48a8a', 2) + L('M173,133 Q184,129 196,134', '#c48a8a', 2) +
+      `<ellipse cx="98" cy="204" rx="19" ry="11" fill="url(#gBlush)"/><ellipse cx="202" cy="204" rx="19" ry="11" fill="url(#gBlush)"/>` +
+      L('M88,206 l5,-6 M95,207 l5,-6 M102,207 l5,-6', '#ff7fa6', 1.6, 'opacity=".7"') + L('M192,207 l5,-6 M199,207 l5,-6 M206,206 l5,-6', '#ff7fa6', 1.6, 'opacity=".7"') +
+      L('M150,199 l-1.5,2.5', '#e3a092', 2) +
       mouth;
   }
 
@@ -380,6 +425,10 @@ const Art = (() => {
       flO(206, 86, 34, '#ff8fc8') + P('M222,104 C236,100 244,110 236,118 C228,120 222,112 222,104Z', '#5ccf74'),
   });
   Object.assign(HAND, {
+    bunnyplush: () => E(228, 398, 22, 20, '#fff') + P('M214,346 C206,300 216,288 224,300 C228,312 226,332 224,346Z', '#fff') + P('M238,346 C244,300 256,292 258,306 C258,320 250,336 242,348Z', '#fff') +
+      F('M217,340 C212,308 217,300 221,306 C224,316 223,330 221,340Z', '#ffc2dc') + F('M241,340 C246,312 252,304 254,310 C254,322 248,334 244,342Z', '#ffc2dc') +
+      E(229, 362, 22, 19, '#fff') + Cf(221, 362, 3, LASH) + Cf(237, 362, 3, LASH) + Cf(222, 361, 1, '#fff') + Cf(238, 361, 1, '#fff') +
+      L('M226,369 Q229,372 232,369', LASH, 1.6) + `<ellipse cx="214" cy="368" rx="5" ry="3" fill="#ffb3cf"/><ellipse cx="244" cy="368" rx="5" ry="3" fill="#ffb3cf"/>` + hand(),
     handbag: () => L('M196,378 Q222,352 240,392', O, 3) + heart(220, 404, 20, '#ff7eb6') + C(220, 398, 3.5, '#ffd94a') + hand(),
     fan: () => P('M204,372 L176,324 A56,56 0 0,1 232,324 Z', '#ffb3d1') + L('M204,372 L190,318 M204,372 L204,316 M204,372 L218,318', '#e86a9c', 2) +
       fl(204, 334, 12, '#fff') + hand(),
@@ -410,7 +459,7 @@ const Art = (() => {
 
   // Hình thu nhỏ cho từng món
   const BOX = { top: '84 222 132 160', bottom: '86 326 128 210', dress: '50 236 200 330', shoes: '96 478 108 90', head: '30 -20 250 200', hand: '170 160 160 280' };
-  const BOX_ITEM = { gown: '40 236 220 330', mermaid: '70 236 160 330', umbrella: '178 160 150 240', balloon: '190 160 110 220', nightcap: '50 10 230 200', partyhat: '90 -25 130 120', unicorn: '70 -20 160 120', tiara: '95 5 110 80', ribbon: '140 30 110 90', flowers: '40 50 220 110', icequeen: '40 236 220 330', moon: '60 236 180 260', golden: '30 236 240 340', yukata: '70 236 160 300', aodai: '74 236 152 300', swan: '58 236 184 170', butterfly: '30 200 240 240', fairy: '40 200 220 240', warm: '96 326 108 210', jeans: '96 326 108 210', leggings: '96 326 108 210', shorts: '100 326 100 90', tutu: '80 326 140 100', pleated: '92 326 116 116', bunnyband: '70 -10 160 130', beret: '60 20 190 100', starclips: '166 66 66 64', hairflower: '160 40 90 110', handbag: '186 360 64 72', fan: '170 300 70 80', bouquet: '170 280 76 116', ballet: '96 500 108 64', sparkle: '96 478 108 90', bucket: '180 330 100 120', cocoa: '176 306 72 100', teddy: '188 320 80 100', ball: '192 362 74 74', book: '184 340 72 90', kitten: '186 318 90 110', wand: '194 256 104 124', starwand: '194 256 84 124', lollipop: '188 244 80 136' };
+  const BOX_ITEM = { gown: '40 236 220 330', mermaid: '70 236 160 330', umbrella: '178 160 150 240', balloon: '190 160 110 220', nightcap: '50 10 230 200', partyhat: '90 -25 130 120', unicorn: '70 -20 160 120', tiara: '95 5 110 80', ribbon: '140 30 110 90', flowers: '40 50 220 110', icequeen: '40 236 220 330', moon: '60 236 180 260', golden: '30 236 240 340', yukata: '70 236 160 300', aodai: '74 236 152 300', swan: '58 236 184 170', butterfly: '30 200 240 240', fairy: '40 200 220 240', warm: '96 326 108 210', jeans: '96 326 108 210', leggings: '96 326 108 210', shorts: '100 326 100 90', tutu: '80 326 140 100', pleated: '92 326 116 116', bunnyband: '70 -10 160 130', beret: '60 20 190 100', starclips: '166 66 66 64', hairflower: '160 40 90 110', handbag: '186 360 64 72', bunnyplush: '196 286 70 136', fan: '170 300 70 80', bouquet: '170 280 76 116', ballet: '96 500 108 64', sparkle: '96 478 108 90', bucket: '180 330 100 120', cocoa: '176 306 72 100', teddy: '188 320 80 100', ball: '192 362 74 74', book: '184 340 72 90', kitten: '186 318 90 110', wand: '194 256 104 124', starwand: '194 256 84 124', lollipop: '188 244 80 136' };
   function itemThumb(cat, id) {
     let inner;
     if (cat === 'dress') inner = (BACK[id] ? BACK[id]() : '') + DRESS[id]();
@@ -422,10 +471,7 @@ const Art = (() => {
     return `<svg viewBox="${BOX_ITEM[id] || BOX[cat]}" xmlns="http://www.w3.org/2000/svg">${inner}</svg>`;
   }
   function hairThumb(style, color) {
-    return `<svg viewBox="0 20 300 300" xmlns="http://www.w3.org/2000/svg">${hairBack(style, color)}` +
-      P('M70,150 C70,96 108,76 150,76 C192,76 230,96 230,150 C230,200 196,234 150,234 C104,234 70,200 70,150 Z', SKIN) +
-      eye(118, 168, false) + eye(182, 168, true) + L('M140,206 Q150,215 160,206', O, 3) +
-      hairFront(style, color) + `</svg>`;
+    return `<svg viewBox="0 10 300 300" xmlns="http://www.w3.org/2000/svg">${hairBack(style, color)}${face('smile')}${hairFront(style, color)}</svg>`;
   }
 
   /* ---------------- MÈO MOCHI ---------------- */
@@ -491,6 +537,11 @@ const Art = (() => {
       [[40, 90, '#ff6b9e'], [70, 70, '#5cb8ff'], [340, 80, '#ffe066'], [370, 100, '#a98bff']].map(([x, y, c]) => `<path d="M${x},${y + 26} q4,40 -6,80" stroke="#aaa" fill="none"/><ellipse cx="${x}" cy="${y}" rx="20" ry="25" fill="${c}"/>`).join('') +
       `<rect y="215" width="400" height="85" fill="#c7a3e8"/><rect x="290" y="170" width="90" height="50" rx="6" fill="#fff"/><rect x="302" y="140" width="66" height="34" rx="6" fill="#ff9ec7"/><rect x="302" y="150" width="66" height="6" fill="#fff"/>` +
       [315, 335, 355].map(x => `<rect x="${x - 2}" y="124" width="4" height="16" fill="#5cb8ff"/><path d="M${x},116 q4,6 0,9 q-4,-3 0,-9" fill="#ffb347"/>`).join('') },
+    dream: { name: 'Trái tim', svg: () => sky('#ffe3f1', '#eadffd') +
+      Array.from({ length: 16 }, (_, i) => { const x = (i * 83 + 20) % 400, y = (i * 47 + 15) % 290, s = 6 + (i * 7) % 14;
+        return `<path d="M${x},${y + s * .9} C${x - s * 1.4},${y} ${x - s * .9},${y - s} ${x},${y - s * .35} C${x + s * .9},${y - s} ${x + s * 1.4},${y} ${x},${y + s * .9}Z" fill="${['#ffb3d1', '#ffc9e0', '#e3d4ff', '#ffd6ea'][i % 4]}" opacity="${.35 + (i % 3) * .2}"/>`; }).join('') +
+      Array.from({ length: 12 }, (_, i) => `<circle cx="${(i * 131 + 50) % 400}" cy="${(i * 71 + 30) % 300}" r="${10 + (i % 4) * 8}" fill="#fff" opacity=".25"/>`).join('') +
+      Array.from({ length: 10 }, (_, i) => twinkle((i * 97 + 30) % 400, (i * 59 + 20) % 280, 4 + (i % 3) * 2)).join('') },
     shop: { name: 'Cửa hàng', svg: () => sky('#ffe0ef', '#ffd0e6') +
       Array.from({ length: 10 }, (_, i) => `<rect x="${i * 40}" y="0" width="20" height="215" fill="#ffc8e0" opacity=".5"/>`).join('') +
       `<path d="M0,0 L400,0 L400,24 Q380,40 360,24 Q340,40 320,24 Q300,40 280,24 Q260,40 240,24 Q220,40 200,24 Q180,40 160,24 Q140,40 120,24 Q100,40 80,24 Q60,40 40,24 Q20,40 0,24Z" fill="#ff7eb6"/>` +
@@ -512,5 +563,5 @@ const Art = (() => {
     return `<svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg">${s.svg()}</svg>`;
   }
 
-  return { TOP, BOTTOM, doll, itemThumb, hairThumb, mochi, scene, star, HAIR, HAIR_COLORS, DRESS, SHOES, HEAD, HAND, SCENES };
+  return { defs, TOP, BOTTOM, doll, itemThumb, hairThumb, mochi, scene, star, HAIR, HAIR_COLORS, DRESS, SHOES, HEAD, HAND, SCENES };
 })();

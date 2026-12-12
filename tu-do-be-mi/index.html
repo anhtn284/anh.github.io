@@ -21,10 +21,7 @@
 </head>
 <body>
   <!-- gradient dùng chung cho mọi SVG (không đặt display:none để Chrome vẫn vẽ được) -->
-  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
-    <linearGradient id="gIris" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a2d82"/><stop offset=".6" stop-color="#a46be0"/><stop offset="1" stop-color="#f0b8ff"/></linearGradient>
-    <linearGradient id="gGlass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e8f7ff"/><stop offset="1" stop-color="#9fd8ff"/></linearGradient>
-  </defs></svg>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs id="gdefs"></defs></svg>
 
   <div id="bg"></div>
   <div id="weather"></div>

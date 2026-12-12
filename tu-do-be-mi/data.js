@@ -84,6 +84,7 @@ const DATA = (() => {
       { id: 'umbrella', name: 'cái ô', tags: ['rain'] },
       { id: 'cocoa', name: 'ca cacao nóng', tags: ['snow'] },
       { id: 'teddy', name: 'gấu bông', tags: ['sleep'] },
+      { id: 'bunnyplush', name: 'thỏ bông', tags: ['sleep', 'party'] },
       { id: 'book', name: 'quyển sách', tags: ['school'] },
       { id: 'ball', name: 'quả bóng', tags: ['sport'] },
       { id: 'balloon', name: 'bóng bay', tags: ['party'] },

@@ -8,12 +8,13 @@
   const today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
   const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
   const coinHTML = n => `<i class="coin"></i>${n}`;
+  document.getElementById('gdefs').insertAdjacentHTML('beforeend', Art.defs());   // gradient mắt, tóc, má hồng
 
   /* ---------------- LƯU TRỮ ---------------- */
   const KEY = 'tudobemi_v1';
   const DEF = {
-    v: 2, coins: DATA.COIN.start, stars: {}, stickers: [], unlocked: [], seen: [], album: [], lastGift: '', freeScene: 'room', shopSeen: false,
-    outfit: { hair: 'twin', hairColor: 'pink', dress: 'basic', top: null, bottom: null, shoes: 'maryjane', head: 'ribbon', hand: null },
+    v: 2, coins: DATA.COIN.start, stars: {}, stickers: [], unlocked: [], seen: [], album: [], lastGift: '', freeScene: 'dream', shopSeen: false,
+    outfit: { hair: 'ribbon', hairColor: 'gold', dress: 'basic', top: null, bottom: null, shoes: 'maryjane', head: null, hand: 'bunnyplush' },
     opt: { voice: true, music: false, sfx: true, brk: 15 },
   };
   const totalStars = () => Object.values(S.stars).reduce((a, b) => a + b, 0);
@@ -134,7 +135,7 @@
     if (id === 'map') renderMap();
     if (id === 'book') renderBook();
     if (id === 'album') renderAlbum();
-    if (id !== 'play' && id !== 'shop') { setScene(id === 'map' ? 'castle' : 'room'); setWeather(id === 'map' ? 'sparkle' : null); }
+    if (id !== 'play' && id !== 'shop') { setScene(id === 'map' ? 'castle' : 'dream'); setWeather(id === 'map' ? 'sparkle' : null); }
   }
   $$('[data-go]').forEach(b => b.addEventListener('click', () => { sfx('tap'); show(b.dataset.go); }));
 
