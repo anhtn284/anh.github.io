@@ -1,4 +1,4 @@
-/* Tủ Đồ Bé Mi – luồng chơi */
+/* Tủ Đồ Bé Nhót – luồng chơi */
 'use strict';
 (() => {
   const $ = s => document.querySelector(s);
@@ -148,13 +148,13 @@
   }
   $('#homeDoll').addEventListener('click', () => {
     bounce($('#homeDoll'));
-    sfx('sparkle'); Voice.say(rnd(['Chào bé! Mình là Mi!', 'Bé chọn váy cho Mi nhé!', 'Hôm nay mình chơi gì nhỉ?']));
+    sfx('sparkle'); Voice.say(rnd(['Chào bé! Mình là Nhót!', 'Bé chọn váy cho Nhót nhé!', 'Hôm nay mình chơi gì nhỉ?']));
   });
   $('#btnPlay').addEventListener('click', () => { sfx('pop'); show('map'); Voice.say('Bé chọn một thử thách nhé! Làm xong là được xu tim đó!'); });
   $('#btnFree').addEventListener('click', () => { sfx('pop'); startFree(); });
   $('#btnShop').addEventListener('click', () => { sfx('pop'); openShop(); });
   $('#btnBook').addEventListener('click', () => { sfx('pop'); show('book'); Voice.say('Sổ hình dán của bé nè!'); });
-  $('#btnAlbum').addEventListener('click', () => { sfx('pop'); show('album'); Voice.say('Album ảnh của Mi nè!'); });
+  $('#btnAlbum').addEventListener('click', () => { sfx('pop'); show('album'); Voice.say('Album ảnh của Nhót nè!'); });
 
   /* ---------------- BẢN ĐỒ ---------------- */
   const stageOpen = i => i === 0 || (S.stars[DATA.STAGES[i - 1].id] || 0) > 0;
@@ -201,7 +201,7 @@
     $('#themeBadge').textContent = '👗 Tự do';
     $('#btnSnap').classList.remove('hidden');
     show('play'); renderPlay();
-    setTimeout(() => say('Bé thích mặc gì cho Mi cũng được! Bấm máy ảnh để chụp hình nhé!'), 250);
+    setTimeout(() => say('Bé thích mặc gì cho Nhót cũng được! Bấm máy ảnh để chụp hình nhé!'), 250);
   }
   $('#btnBack').addEventListener('click', () => {
     sfx('tap'); Voice.say('');
@@ -212,7 +212,7 @@
   $('#mascot').addEventListener('click', () => {
     sfx('tap');
     if (cur.mode === 'stage') intro();
-    else say(rnd(['Mi xinh quá đi!', 'Bé thử đổi màu tóc xem!', 'Bấm vào hình nền để đổi cảnh nhé!', 'Chụp một tấm ảnh thật đẹp nào!', 'Muốn váy mới thì ghé cửa hàng nhé!']));
+    else say(rnd(['Nhót xinh quá đi!', 'Bé thử đổi màu tóc xem!', 'Bấm vào hình nền để đổi cảnh nhé!', 'Chụp một tấm ảnh thật đẹp nào!', 'Muốn váy mới thì ghé cửa hàng nhé!']));
   });
 
   const tagOK = (cat, id) => {
@@ -314,7 +314,7 @@
       clearTimeout(pick.adv);
       const from = cur.tab;
       if (next) pick.adv = setTimeout(() => { if (cur.screen === 'play' && cur.tab === from) { cur.tab = slotTab(next); renderTabs(); renderItems(); pulseTab(cur.tab); } }, 1100);
-      else setTimeout(() => say('Xong rồi! Bé bấm nút xanh để Mi đi trình diễn nhé!'), 1300);
+      else setTimeout(() => say('Xong rồi! Bé bấm nút xanh để Nhót đi trình diễn nhé!'), 1300);
     } else {
       sfx('pop');
       if (Math.random() < .45 || cur.tab === 'hair') say(rnd(DATA.PRAISE));
@@ -358,7 +358,7 @@
   /* ---------------- XONG / CHẤM SAO ---------------- */
   $('#btnDone').addEventListener('click', () => {
     clearTimeout(cur.idle); clearTimeout(pick.adv);
-    if (cur.mode === 'free') { S.outfit = clone(cur.o); save(); sfx('tada'); confetti(80); Voice.say('Mi đẹp quá! Cảm ơn bé!'); setTimeout(() => show('home'), 700); return; }
+    if (cur.mode === 'free') { S.outfit = clone(cur.o); save(); sfx('tada'); confetti(80); Voice.say('Nhót đẹp quá! Cảm ơn bé!'); setTimeout(() => show('home'), 700); return; }
     finishStage();
   });
   $('#btnSnap').addEventListener('click', () => {
@@ -379,7 +379,7 @@
     const ok = DATA.SCORED.map(slotOK);
     const n = ok.filter(Boolean).length, stars = n >= 4 ? 3 : n >= 2 ? 2 : 1;
     sfx('whoosh'); renderDoll('happy'); bounce($('#doll'), 'spin');
-    Voice.say('Mi đi trình diễn nè!');
+    Voice.say('Nhót đi trình diễn nè!');
     setTimeout(() => {
       sfx('shutter'); flash(); addPhoto(st.scene, st.id);
       const prev = S.stars[st.id] || 0;
@@ -424,7 +424,7 @@
       const c = ` Bé được ${earn} xu tim!`;
       if (stars === 3) { sfx('tada'); Voice.say('Tuyệt vời! Ba ngôi sao!' + c); }
       else if (stars === 2) Voice.say('Giỏi lắm! Hai ngôi sao!' + c + ' Đổi thêm món có dấu hỏi để được ba sao nhé!');
-      else Voice.say('Mi thích lắm!' + c + ' Chơi lại, chọn các món có dấu hỏi để được nhiều sao hơn nha!');
+      else Voice.say('Nhót thích lắm!' + c + ' Chơi lại, chọn các món có dấu hỏi để được nhiều sao hơn nha!');
     }, 3300);
   }
   $('#resCheck').addEventListener('click', e => {
@@ -504,7 +504,7 @@
     $('#shopTabs').innerHTML = DATA.SHOP_CATS.map(c => `<button class="tab" data-t="${c.id}" aria-label="${c.name}">${c.icon}</button>`).join('');
     $$('#shopTabs .tab').forEach(t => t.addEventListener('click', () => { sfx('tap'); shop.tab = t.dataset.t; renderShop(); }));
     renderShop(); renderShopDoll();
-    setTimeout(() => say('Chào mừng bé đến cửa hàng! Chạm vào váy để Mi mặc thử nhé!'), 250);
+    setTimeout(() => say('Chào mừng bé đến cửa hàng! Chạm vào váy để Nhót mặc thử nhé!'), 250);
   }
   const shopList = cat => DATA.ITEMS[cat].filter(it => it.price || it.reward)
     .sort((a, b) => (a.reward ? 999 : a.price) - (b.reward ? 999 : b.price));
@@ -530,7 +530,7 @@
     renderShopDoll('happy'); bounce($('#shopDoll')); sparkleAt($('#shopDoll svg'), $('#shopSpark')); sfx('pop');
     clearTimeout(shopPick.m); shopPick.m = setTimeout(() => renderShopDoll(), 1300);
     const nm = cap(it.name);
-    if (owns(it)) say(`${nm}! Bé có rồi nè. Bấm nút để Mi mặc nhé!`);
+    if (owns(it)) say(`${nm}! Bé có rồi nè. Bấm nút để Nhót mặc nhé!`);
     else if (it.reward) {
       const st = DATA.STAGES.find(s => s.reward[1] === id);
       say(`⭐ ${nm} là quà khi bé được ba sao ở thử thách ${st.icon} ${st.name}!`, `${nm} là quà khi bé được ba sao ở thử thách ${st.name}!`);
@@ -558,7 +558,7 @@
     const it = DATA.find(s.cat, s.id), nm = it.name;
     if (owns(it)) {
       S.outfit = clone(shop.o); save(); sfx('sparkle'); renderShopDoll('happy'); bounce($('#shopDoll'));
-      say(`Mi mặc ${nm} rồi nè! Xinh quá!`); return;
+      say(`Nhót mặc ${nm} rồi nè! Xinh quá!`); return;
     }
     if (it.reward) { sfx('pop'); show('map'); Voice.say('Bé chọn thử thách để nhận váy nhé!'); return; }
     if (S.coins < it.price) {
@@ -574,7 +574,7 @@
     renderShop(); sc.scrollLeft = keep[0]; sc.scrollTop = keep[1];
     renderShopDoll('happy'); bounce($('#shopDoll'), 'spin'); sparkleAt($('#shopDoll svg'), $('#shopSpark'));
     setTimeout(() => renderShopDoll(), 1500);
-    say(`🎉 Bé mua được ${nm} rồi! Mi mặc luôn nè!`);
+    say(`🎉 Bé mua được ${nm} rồi! Nhót mặc luôn nè!`);
   });
   $('#shopMascot').addEventListener('click', () => {
     sfx('tap');
@@ -602,7 +602,7 @@
       if (S.stickers.includes(s.id)) { sfx('sparkle'); Voice.say(cap(s.name) + '!'); }
       else {
         sfx('lock');
-        Voice.say(s.daily ? 'Mỗi ngày Mi tặng bé một hộp quà nhé!' : s.gold ? 'Được ba sao là có hình dán này!' : 'Làm thử thách là có hình dán này!');
+        Voice.say(s.daily ? 'Mỗi ngày Nhót tặng bé một hộp quà nhé!' : s.gold ? 'Được ba sao là có hình dán này!' : 'Làm thử thách là có hình dán này!');
       }
     }));
   }
@@ -661,7 +661,7 @@
       playMs = 0;
       $('#breakDoll').innerHTML = Art.doll(cur.o || S.outfit, { mood: 'sleepy' });
       $('#breakOv').classList.remove('hidden'); sfx('yawn');
-      Voice.say('Mi buồn ngủ rồi. Bé nghỉ mắt một chút, uống nước rồi chơi tiếp nhé!');
+      Voice.say('Nhót buồn ngủ rồi. Bé nghỉ mắt một chút, uống nước rồi chơi tiếp nhé!');
     }
   }, 5000);
   $('#breakOk').addEventListener('click', () => { sfx('tap'); $('#breakOv').classList.add('hidden'); });

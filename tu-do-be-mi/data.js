@@ -118,35 +118,35 @@ const DATA = (() => {
   // Thử thách: tag = chủ đề, ideal = bộ đồ mẫu (để dạy bé), reward = đồ mở khóa khi đạt 3 sao
   const STAGES = [
     { id: 'beach', icon: '☀️', name: 'Đi biển', scene: 'beach', weather: null,
-      intro: 'Hôm nay Mi đi biển! Bé chọn đồ đi biển cho Mi nhé!', clue: '☀️🌊🐚',
+      intro: 'Hôm nay Nhót đi biển! Bé chọn đồ đi biển cho Nhót nhé!', clue: '☀️🌊🐚',
       ideal: { dress: 'swim', shoes: 'sandal', head: 'sunhat', hand: 'bucket' },
       sticker: 'beach', gold: 'g-beach', reward: ['dress', 'mermaid'] },
     { id: 'rain', icon: '☔', name: 'Trời mưa', scene: 'rain', weather: 'rain',
-      intro: 'Ôi, trời mưa rồi! Mi cần đồ gì để không bị ướt nhỉ?', clue: '🌧️☔💧',
+      intro: 'Ôi, trời mưa rồi! Nhót cần đồ gì để không bị ướt nhỉ?', clue: '🌧️☔💧',
       ideal: { dress: 'rain', shoes: 'rainboot', head: 'rainhat', hand: 'umbrella' },
       sticker: 'rain', gold: 'g-rain', reward: ['dress', 'rainbow'] },
     { id: 'snow', icon: '❄️', name: 'Tuyết rơi', scene: 'snow', weather: 'snow',
-      intro: 'Brrr, tuyết rơi lạnh quá! Bé giúp Mi mặc thật ấm nhé!', clue: '❄️⛄🥶',
+      intro: 'Brrr, tuyết rơi lạnh quá! Bé giúp Nhót mặc thật ấm nhé!', clue: '❄️⛄🥶',
       ideal: { dress: 'winter', shoes: 'snowboot', head: 'beanie', hand: 'cocoa' },
       sticker: 'snow', gold: 'g-snow', reward: ['dress', 'icequeen'] },
     { id: 'sleep', icon: '🌙', name: 'Đi ngủ', scene: 'night', weather: null,
-      intro: 'Tối rồi, Mi buồn ngủ quá. Bé chọn đồ đi ngủ cho Mi nhé!', clue: '🌙⭐😴',
+      intro: 'Tối rồi, Nhót buồn ngủ quá. Bé chọn đồ đi ngủ cho Nhót nhé!', clue: '🌙⭐😴',
       ideal: { dress: 'pajama', shoes: 'bunny', head: 'nightcap', hand: 'teddy' },
       sticker: 'sleep', gold: 'g-sleep', reward: ['dress', 'moon'] },
     { id: 'school', icon: '🎒', name: 'Đi học', scene: 'school', weather: null,
-      intro: 'Sáng nay Mi đi học! Bé chọn đồ đi học cho Mi nhé!', clue: '🏫✏️📚',
+      intro: 'Sáng nay Nhót đi học! Bé chọn đồ đi học cho Nhót nhé!', clue: '🏫✏️📚',
       ideal: { dress: 'school', shoes: 'maryjane', head: 'ribbon', hand: 'book' },
       sticker: 'school', gold: 'g-school', reward: ['dress', 'sakura'] },
     { id: 'sport', icon: '⚽', name: 'Thể thao', scene: 'sport', weather: null,
-      intro: 'Mi đi đá bóng nè! Mặc đồ gì để chạy thật nhanh nhỉ?', clue: '⚽🏃‍♀️🥇',
+      intro: 'Nhót đi đá bóng nè! Mặc đồ gì để chạy thật nhanh nhỉ?', clue: '⚽🏃‍♀️🥇',
       ideal: { dress: 'sport', shoes: 'sneaker', head: 'headband', hand: 'ball' },
       sticker: 'sport', gold: 'g-sport', reward: ['dress', 'magic'] },
     { id: 'party', icon: '🎂', name: 'Sinh nhật', scene: 'party', weather: null,
-      intro: 'Hôm nay sinh nhật Mi! Bé chọn đồ đi tiệc thật xinh nhé!', clue: '🎂🎈🎁',
+      intro: 'Hôm nay sinh nhật Nhót! Bé chọn đồ đi tiệc thật xinh nhé!', clue: '🎂🎈🎁',
       ideal: { dress: 'party', shoes: 'maryjane', head: 'partyhat', hand: 'balloon' },
       sticker: 'party', gold: 'g-party', reward: ['dress', 'cupcake'] },
     { id: 'royal', icon: '👑', name: 'Dạ hội', scene: 'castle', weather: 'sparkle',
-      intro: 'Mi được mời dự dạ hội ở lâu đài! Bé biến Mi thành công chúa nhé!', clue: '🏰👑✨',
+      intro: 'Nhót được mời dự dạ hội ở lâu đài! Bé biến Nhót thành công chúa nhé!', clue: '🏰👑✨',
       ideal: { dress: 'gown', shoes: 'glass', head: 'tiara', hand: 'wand' },
       sticker: 'royal', gold: 'g-royal', reward: ['dress', 'golden'] },
   ];
@@ -166,7 +166,7 @@ const DATA = (() => {
     { id: 'd7', e: '🧁', name: 'bánh ngọt', daily: true }, { id: 'd8', e: '🌸', name: 'hoa anh đào', daily: true },
   ];
 
-  const PRAISE = ['Xinh quá!', 'Đẹp ghê!', 'Dễ thương quá!', 'Mi thích lắm!', 'Hay quá!', 'Woa!'];
+  const PRAISE = ['Xinh quá!', 'Đẹp ghê!', 'Dễ thương quá!', 'Nhót thích lắm!', 'Hay quá!', 'Woa!'];
   const RIGHT = ['Đúng rồi!', 'Giỏi quá!', 'Chuẩn luôn!', 'Bé giỏi ghê!'];
 
   const all = () => [].concat(...Object.values(ITEMS));

@@ -1,6 +1,6 @@
-# Tủ Đồ Bé Mi – Tài liệu thiết kế game
+# Tủ Đồ Bé Nhót – Tài liệu thiết kế game
 
-Game thời trang cho bé gái **3–5 tuổi**. Bé chọn trang phục cho bạn Mi, một cô bé vẽ theo phong cách **chibi anime** (mắt to long lanh, má hồng, tóc có vệt bóng).
+Game thời trang cho bé gái **3–5 tuổi**. Bé chọn trang phục cho bạn Nhót, một cô bé vẽ theo phong cách **chibi anime** (mắt to long lanh, má hồng, tóc có vệt bóng).
 
 ---
 
@@ -25,8 +25,8 @@ Game thời trang cho bé gái **3–5 tuổi**. Bé chọn trang phục cho b�
 
 1. **Không cần biết đọc.** Mọi hướng dẫn đều có hình minh họa và giọng đọc tiếng Việt (Web Speech, giọng vi-VN). Chữ trên màn hình chỉ để bố mẹ đọc cùng.
 2. **Nút to, chạm một lần.** Không kéo thả, không vuốt khó. Mỗi món đồ là một ô lớn, ít nhất 76px.
-3. **Không bao giờ thua.** Thử thách luôn cho ít nhất 1 sao. Chọn sai đồ thì Mi vẫn khen là dễ thương, không có âm thanh báo lỗi.
-4. **Phản hồi ngay và vui.** Mỗi lần chạm đều có tiếng "pop", lấp lánh, Mi nhún nhảy, và thỉnh thoảng được khen bằng giọng nói.
+3. **Không bao giờ thua.** Thử thách luôn cho ít nhất 1 sao. Chọn sai đồ thì Nhót vẫn khen là dễ thương, không có âm thanh báo lỗi.
+4. **Phản hồi ngay và vui.** Mỗi lần chạm đều có tiếng "pop", lấp lánh, Nhót nhún nhảy, và thỉnh thoảng được khen bằng giọng nói.
 5. **Học qua chơi.** Mỗi chủ đề dạy bé mặc đồ hợp hoàn cảnh: trời mưa thì mặc áo mưa, đi ngủ thì mặc đồ ngủ, đi biển thì mặc đồ bơi.
 6. **Gợi ý nhẹ nhàng.** Nếu bé chưa chọn đúng sau khoảng 8 giây, món đồ đúng sẽ lắc lư phát sáng (giàn giáo học tập, không làm thay bé).
 7. **Phiên chơi ngắn.** Mỗi thử thách mất 1–2 phút. Có nhắc nghỉ mắt cho bé (bố mẹ chỉnh được).
@@ -38,7 +38,7 @@ Game thời trang cho bé gái **3–5 tuổi**. Bé chọn trang phục cho b�
 ```
 Bản đồ → Mochi (mèo) giới thiệu chủ đề bằng hình và giọng nói
        → Bé chọn: Tóc · Váy liền HOẶC Áo + Quần/chân váy · Giày · Mũ/Nơ · Đồ cầm tay
-       → Bấm ✔ → Mi xoay một vòng, "chụp ảnh" tách!
+       → Bấm ✔ → Nhót xoay một vòng, "chụp ảnh" tách!
        → 3 bạn giám khảo giơ tim → nhận 1–3 sao
        → Bảng kiểm bằng hình: món nào hợp (✔), món nào nên chọn
        → Nhận xu tim 🪙 + mở quà (hình dán, váy mới)
@@ -81,10 +81,10 @@ Bản đồ → Mochi (mèo) giới thiệu chủ đề bằng hình và giọng
 - 8 **váy thưởng** (đẹp nhất) cũng nằm trong cửa hàng với dấu ⭐: bé mặc thử được nhưng **không mua được bằng xu**, chỉ có được khi đạt 3 sao. Nút ⭐ đưa bé thẳng tới bản đồ thử thách.
 
 **Thiết kế cho trẻ chưa biết đếm:**
-- **Mặc thử miễn phí**: chạm vào là Mi mặc ngay, bé thấy mình thích gì rồi mới mua.
+- **Mặc thử miễn phí**: chạm vào là Nhót mặc ngay, bé thấy mình thích gì rồi mới mua.
 - Giá màu vàng là mua được, màu xám là chưa đủ xu. Nút giỏ hàng 🛒 xanh "thở" khi đủ xu.
 - Chưa đủ xu thì có **thanh tiến độ** (đã có bao nhiêu / cần bao nhiêu), kèm giọng đọc "Bé cần thêm 20 xu nữa, mình làm thử thách để nhận xu nhé!". Bé hiểu ngay phải làm gì.
-- Mua xong là Mi mặc luôn, có pháo giấy. Món mới hiện nhãn **MỚI** trong tủ đồ.
+- Mua xong là Nhót mặc luôn, có pháo giấy. Món mới hiện nhãn **MỚI** trong tủ đồ.
 - Trong chế độ Tự do, cuối mỗi ngăn tủ có ô 🛍️ dẫn tới cửa hàng.
 
 **Vòng lặp động lực:** thử thách → xu → mặc thử ở cửa hàng → "muốn váy nàng tiên" → chơi lại thử thách (đổi đồ để được nhiều sao hơn) → mua → khoe ảnh trong Album. Tổng giá cửa hàng khoảng 400 xu. Chơi lần đầu cả 8 chủ đề được khoảng 200 xu, nên bé có lý do quay lại chơi tiếp, nhưng mỗi lần chơi đều mua được thứ gì đó sau 1–3 lượt.
@@ -101,13 +101,13 @@ Bản đồ → Mochi (mèo) giới thiệu chủ đề bằng hình và giọng
 | **Thấy mình tiến bộ** | Bảng kiểm bằng hình cho bé thấy còn thiếu món nào, nên bé muốn thử lại để đủ 3 sao |
 | **Sưu tầm** | Sổ hình dán 24 ô, thấy ô trống là muốn lấp cho đầy |
 | **Mục tiêu tự chọn** | Cửa hàng cho bé mặc thử trước, tự chọn "váy mơ ước", rồi tiết kiệm xu để mua |
-| **Tự hào và khoe với bố mẹ** | Album tự lưu ảnh Mi sau mỗi thử thách và khi bé bấm 📸 ở chế độ Tự do |
-| **Gắn bó nhân vật** | Mi chớp mắt, cười, nhún nhảy. Mèo Mochi đồng hành và khen bé |
+| **Tự hào và khoe với bố mẹ** | Album tự lưu ảnh Nhót sau mỗi thử thách và khi bé bấm 📸 ở chế độ Tự do |
+| **Gắn bó nhân vật** | Nhót chớp mắt, cười, nhún nhảy. Mèo Mochi đồng hành và khen bé |
 | **Lý do quay lại (lành mạnh)** | Quà mỗi ngày: một hộp quà 🎁 với 1 hình dán, không ép chơi lâu, không có chuỗi ngày bị mất |
 
 ### Hệ thống phần thưởng (3 tầng)
 
-1. **Tức thì**: tiếng pop, lấp lánh, lời khen, Mi vui; sau mỗi thử thách có pháo giấy và tim của giám khảo.
+1. **Tức thì**: tiếng pop, lấp lánh, lời khen, Nhót vui; sau mỗi thử thách có pháo giấy và tim của giám khảo.
 2. **Sưu tầm**:
    - Lần đầu qua một chủ đề: hình dán chủ đề (🐚 🌈 ⛄ 🌙 ✏️ 🏅 🎂 👑).
    - Đạt 3 sao: hình dán vàng (🐬 🐸 🐧 🦉 🐞 🦋 🦄 🐉) **và** một **váy thưởng** mới, đẹp hơn váy thường.
@@ -123,7 +123,7 @@ Bản đồ → Mochi (mèo) giới thiệu chủ đề bằng hình và giọng
 
 - Nút **👪 Người lớn** phải **giữ 2 giây** mới mở (bé khó vô tình bấm). Trong đó có: bật/tắt giọng đọc, bật/tắt nhạc, hẹn giờ nhắc nghỉ (tắt / 10 / 15 / 20 / 30 phút), xóa tiến trình.
 - Không quảng cáo, không mua trong game, không cần mạng sau khi tải xong, không thu thập dữ liệu. Tiến trình chỉ lưu trên máy (`localStorage`).
-- Nhắc nghỉ: Mi ngáp và nói "Bé nghỉ mắt một chút nhé!".
+- Nhắc nghỉ: Nhót ngáp và nói "Bé nghỉ mắt một chút nhé!".
 
 ---
 
@@ -131,7 +131,7 @@ Bản đồ → Mochi (mèo) giới thiệu chủ đề bằng hình và giọng
 
 Chọn theo kiểu tranh **kawaii** (bé gái ôm thỏ bông, màu pastel). Tránh các kiểu anime dáng người lớn, tông tối, gothic, hở vai hay biểu cảm quyến rũ.
 
-- **Tỉ lệ chibi**: đầu to, người nhỏ, dáng trẻ con, để bé thấy Mi là "bạn" chứ không phải người lớn.
+- **Tỉ lệ chibi**: đầu to, người nhỏ, dáng trẻ con, để bé thấy Nhót là "bạn" chứ không phải người lớn.
 - **Mắt** nhiều lớp: lòng trắng, mống mắt xanh tím chuyển màu, bóng mí trên, con ngươi, ánh sáng dưới đáy, đốm sáng to, đốm sáng hình ngôi sao, hàng mi cong có mi vểnh, nếp mí mắt.
 - **Tóc** chuyển màu (đỉnh sáng, ngọn ấm), viền cùng tông màu tóc thay vì viền đậm, mái tóc nhiều lọn nhọn, lọn tóc mai ôm mặt, vòng bóng tóc, một sợi tóc vểnh trên đỉnh đầu, và bóng mái in xuống trán.
 - **Má hồng** mờ dần, có nét gạch chéo kiểu anime. Miệng nhỏ hình "ω".
@@ -144,7 +144,7 @@ Chọn theo kiểu tranh **kawaii** (bé gái ôm thỏ bông, màu pastel). Tr�
 
 - HTML, CSS và JavaScript thuần, không thư viện. Đồ họa là **SVG vẽ bằng code** (nét viền đậm, đổ bóng kiểu cel-shading anime) nên sắc nét trên mọi màn hình.
 - Âm thanh tổng hợp bằng Web Audio (không cần tệp âm thanh). Giọng đọc dùng `speechSynthesis`, chỉ bật khi máy có giọng tiếng Việt.
-- Bố cục tự đổi: điện thoại dọc thì Mi ở trên, tủ đồ ở dưới; máy tính bảng hoặc màn hình ngang thì Mi bên trái, tủ đồ bên phải.
+- Bố cục tự đổi: điện thoại dọc thì Nhót ở trên, tủ đồ ở dưới; máy tính bảng hoặc màn hình ngang thì Nhót bên trái, tủ đồ bên phải.
 - Thêm được vào màn hình chính để chơi toàn màn hình (PWA manifest).
 
 ### Tệp
@@ -153,7 +153,7 @@ Chọn theo kiểu tranh **kawaii** (bé gái ôm thỏ bông, màu pastel). Tr�
 |---|---|
 | `index.html` | Khung các màn hình |
 | `style.css` | Giao diện, bố cục, hiệu ứng |
-| `art.js` | Vẽ SVG: Mi, toàn bộ trang phục, cảnh nền, mèo Mochi |
+| `art.js` | Vẽ SVG: Nhót, toàn bộ trang phục, cảnh nền, mèo Mochi |
 | `data.js` | Danh sách đồ, chủ đề, hình dán, câu thoại |
 | `audio.js` | Hiệu ứng âm thanh, nhạc nền, giọng đọc |
 | `game.js` | Luồng chơi, chấm sao, phần thưởng, lưu tiến trình |

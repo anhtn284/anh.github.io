@@ -1,4 +1,4 @@
-/* Đồ họa SVG phong cách chibi anime: Mi, trang phục, cảnh nền, mèo Mochi. */
+/* Đồ họa SVG phong cách chibi anime: Nhót, trang phục, cảnh nền, mèo Mochi. */
 'use strict';
 const Art = (() => {
   const O = '#8c5a7c';               // màu nét viền (mềm, kiểu kawaii)
@@ -496,7 +496,7 @@ const Art = (() => {
   const sky = (a, b) => `<defs><linearGradient id="sk${a.slice(1)}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="400" height="300" fill="url(#sk${a.slice(1)})"/>`;
   const cloud = (x, y, s, c = '#fff') => `<g fill="${c}"><circle cx="${x}" cy="${y}" r="${12 * s}"/><circle cx="${x + 14 * s}" cy="${y - 8 * s}" r="${15 * s}"/><circle cx="${x + 30 * s}" cy="${y}" r="${12 * s}"/><rect x="${x}" y="${y}" width="${30 * s}" height="${12 * s}"/></g>`;
   const SCENES = {
-    room: { name: 'Phòng của Mi', svg: () => sky('#ffe4f0', '#ffd0e6') +
+    room: { name: 'Phòng của Nhót', svg: () => sky('#ffe4f0', '#ffd0e6') +
       Array.from({ length: 30 }, (_, i) => `<circle cx="${(i % 6) * 70 + 20 + (Math.floor(i / 6) % 2) * 35}" cy="${Math.floor(i / 6) * 40 + 20}" r="4" fill="#ffb8d6"/>`).join('') +
       `<rect x="270" y="40" width="90" height="100" rx="10" fill="#bfe8ff" stroke="#fff" stroke-width="8"/><line x1="315" y1="40" x2="315" y2="140" stroke="#fff" stroke-width="6"/>` +
       cloud(282, 80, .8) + `<rect y="210" width="400" height="90" fill="#e8b48a"/>` +
