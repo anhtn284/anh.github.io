@@ -278,3 +278,6 @@ button { font-family: inherit; color: inherit; cursor: pointer; border: 0; backg
 @media (min-aspect-ratio: 5/4) { .item .price { bottom: -6px; } }
 @media (max-width: 380px) { .topbar .pill.coins { font-size: 16px; padding: 5px 8px; } .round { width: 48px; height: 48px; font-size: 24px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
+
+.btnText.test { background: #ffb24d; margin: 8px 4px 0; }
+#optVoiceSel { max-width: 58%; }

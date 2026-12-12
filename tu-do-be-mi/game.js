@@ -15,7 +15,7 @@
   const DEF = {
     v: 2, coins: DATA.COIN.start, stars: {}, stickers: [], unlocked: [], seen: [], album: [], lastGift: '', freeScene: 'dream', shopSeen: false,
     outfit: { hair: 'ribbon', hairColor: 'gold', dress: 'basic', top: null, bottom: null, shoes: 'maryjane', head: null, hand: 'bunnyplush' },
-    opt: { voice: true, music: false, sfx: true, brk: 15 },
+    opt: { voice: true, voiceId: '', music: false, sfx: true, brk: 15 },
   };
   const totalStars = () => Object.values(S.stars).reduce((a, b) => a + b, 0);
   function load() {
@@ -46,7 +46,7 @@
 
   /* ---------------- ÂM THANH & GIỌNG ---------------- */
   const sfx = (n, a) => { if (S.opt.sfx) Snd.play(n, a); };
-  Voice.setEnabled(S.opt.voice);
+  Voice.setEnabled(S.opt.voice); Voice.setPref(S.opt.voiceId);
   function say(html, voice) {
     Voice.say(voice !== undefined ? voice : html.replace(/<[^>]+>/g, ' '));
     const b = cur.screen === 'play' ? $('#bubble') : cur.screen === 'shop' ? $('#shopBubble') : null;
@@ -58,7 +58,7 @@
   let audioReady = false;
   document.addEventListener('pointerdown', () => {
     if (audioReady) return;
-    audioReady = true; Snd.ensure(); Voice.pick();
+    audioReady = true; Snd.ensure(); Voice.setPref(S.opt.voiceId);
     if (S.opt.music) Snd.setMusic(true);
   }, { capture: true });
 
@@ -631,10 +631,20 @@
   function openParent() {
     holdEnd();
     $('#optVoice').checked = S.opt.voice; $('#optMusic').checked = S.opt.music; $('#optSfx').checked = S.opt.sfx; $('#optBreak').value = String(S.opt.brk);
-    $('#voiceNote').textContent = Voice.available() ? 'Máy có giọng đọc tiếng Việt ✔' : 'Máy này chưa có giọng đọc tiếng Việt. Bé vẫn chơi được bằng hình. (iPhone/iPad: Cài đặt → Trợ năng → Nội dung được đọc → Giọng nói → Tiếng Việt.)';
+    Voice.setPref(S.opt.voiceId);
+    const vs = Voice.list();
+    $('#optVoiceSel').innerHTML = vs.map(v => `<option value="${v.id.replace(/"/g, '&quot;')}">${v.name.replace(/</g, '&lt;')}</option>`).join('');
+    $('#optVoiceSel').value = Voice.current();
+    $('#voiceRow').classList.toggle('hidden', vs.length < 2);
+    $('#optVoiceTest').classList.toggle('hidden', !vs.length);
+    $('#voiceNote').textContent = vs.length
+      ? 'Nếu chữ "bé" hay dấu thanh đọc chưa chuẩn, hãy chọn giọng khác rồi bấm Nghe thử. Giọng "Google" (Android) hoặc giọng "Nâng cao" (iPhone) đọc rõ nhất.'
+      : 'Máy này chưa có giọng đọc tiếng Việt. Bé vẫn chơi được bằng hình. (iPhone/iPad: Cài đặt → Trợ năng → Nội dung được đọc → Giọng nói → Tiếng Việt, nên tải giọng "Nâng cao".)';
     $('#parentOv').classList.remove('hidden');
   }
   $('#optVoice').addEventListener('change', e => { S.opt.voice = e.target.checked; Voice.setEnabled(S.opt.voice); save(); });
+  $('#optVoiceSel').addEventListener('change', e => { S.opt.voiceId = e.target.value; Voice.setPref(S.opt.voiceId); save(); Voice.say('Chào bé! Bé chọn váy thật xinh cho Nhót nhé!'); });
+  $('#optVoiceTest').addEventListener('click', () => Voice.say('Chào bé! Bé chọn váy thật xinh cho Nhót nhé! Bé giỏi quá!'));
   $('#optMusic').addEventListener('change', e => { S.opt.music = e.target.checked; Snd.setMusic(S.opt.music); syncMusicBtn(); save(); });
   $('#optSfx').addEventListener('change', e => { S.opt.sfx = e.target.checked; save(); });
   $('#optBreak').addEventListener('change', e => { S.opt.brk = +e.target.value; playMs = 0; save(); });

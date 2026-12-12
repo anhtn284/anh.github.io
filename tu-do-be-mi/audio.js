@@ -60,22 +60,32 @@ const Snd = (() => {
 })();
 
 const Voice = (() => {
-  let voice = null, enabled = true, ok = false;
+  // Giữ cao độ tự nhiên (pitch 1): tiếng Việt dùng cao độ để phân biệt thanh điệu,
+  // nâng cao độ làm méo dấu (ví dụ "bé" nghe thành "bớ").
+  let voices = [], voice = null, enabled = true, pref = '';
+  const rank = v => (/^vi[-_]?VN/i.test(v.lang) ? 1 : 0) + (/google/i.test(v.name) ? 4 : 0) +
+    (/premium|enhanced|nâng cao|cao cấp|natural|neural|online/i.test(v.name) ? 3 : 0) + (v.localService === false ? 1 : 0);
   function pick() {
     if (!('speechSynthesis' in window)) return;
-    const vs = speechSynthesis.getVoices();
-    voice = vs.find(v => /^vi[-_]?VN/i.test(v.lang)) || vs.find(v => /^vi/i.test(v.lang)) || null;
-    ok = !!voice;
+    voices = speechSynthesis.getVoices().filter(v => /^vi/i.test(v.lang)).sort((a, b) => rank(b) - rank(a));
+    voice = voices.find(v => v.voiceURI === pref) || voices[0] || null;
   }
   if ('speechSynthesis' in window) { pick(); speechSynthesis.onvoiceschanged = pick; }
   function say(text, opts = {}) {
-    if (!enabled || !ok || !text) return;
+    if (!enabled || !voice || !text) return;
     try {
       if (!opts.queue) speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text.replace(/[^\p{L}\p{N}\s,.!?]/gu, ''));
-      u.voice = voice; u.lang = voice.lang; u.rate = 0.95; u.pitch = 1.25; u.volume = 1;
+      const u = new SpeechSynthesisUtterance(text.normalize('NFC').replace(/[^\p{L}\p{M}\p{N}\s,.!?]/gu, ' ').replace(/\s+/g, ' ').trim());
+      u.voice = voice; u.lang = 'vi-VN'; u.rate = 0.9; u.pitch = 1; u.volume = 1;
       speechSynthesis.speak(u);
     } catch (e) {}
   }
-  return { say, available: () => ok, setEnabled: v => { enabled = v; if (!v && 'speechSynthesis' in window) speechSynthesis.cancel(); }, pick };
+  return {
+    say, pick,
+    available: () => !!voice,
+    list: () => voices.map(v => ({ id: v.voiceURI, name: v.name })),
+    current: () => voice ? voice.voiceURI : '',
+    setPref: id => { pref = id || ''; pick(); },
+    setEnabled: v => { enabled = v; if (!v && 'speechSynthesis' in window) speechSynthesis.cancel(); },
+  };
 })();
