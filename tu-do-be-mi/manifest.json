@@ -1,0 +1,10 @@
+{
+  "name": "Tủ Đồ Bé Mi",
+  "short_name": "Bé Mi",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#ffd0e6",
+  "theme_color": "#ffc6e0",
+  "icons": [{ "src": "icon-180.png", "sizes": "180x180", "type": "image/png" }]
+}

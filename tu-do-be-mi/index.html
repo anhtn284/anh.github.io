@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Tủ Đồ Bé Mi">
+  <meta name="theme-color" content="#ffc6e0">
+  <meta name="format-detection" content="telephone=no">
+  <title>Tủ Đồ Bé Mi – Game thời trang cho bé</title>
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <link rel="icon" type="image/png" href="icon-180.png">
+  <link rel="manifest" href="manifest.json">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&amp;display=swap">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- gradient dùng chung cho mọi SVG (không đặt display:none để Chrome vẫn vẽ được) -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+    <linearGradient id="gIris" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a2d82"/><stop offset=".6" stop-color="#a46be0"/><stop offset="1" stop-color="#f0b8ff"/></linearGradient>
+    <linearGradient id="gGlass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e8f7ff"/><stop offset="1" stop-color="#9fd8ff"/></linearGradient>
+  </defs></svg>
+
+  <div id="bg"></div>
+  <div id="weather"></div>
+  <canvas id="fx"></canvas>
+  <div id="flash"></div>
+
+  <!-- MÀN HÌNH CHÍNH -->
+  <section id="home" class="screen active">
+    <h1 class="logo">Tủ Đồ <span>Bé Mi</span></h1>
+    <div class="homeMain">
+      <div id="homeDoll" class="homeDoll"></div>
+      <div class="homeBtns">
+        <button id="btnPlay" class="big b-play"><i>⭐</i><span>Thử thách</span></button>
+        <button id="btnFree" class="big b-free"><i>👗</i><span>Tự do</span></button>
+        <button id="btnBook" class="big b-book"><i>📒</i><span>Hình dán</span></button>
+        <button id="btnAlbum" class="big b-album"><i>📸</i><span>Album</span></button>
+      </div>
+    </div>
+    <button id="btnGift" class="giftBtn hidden" aria-label="Quà hôm nay">🎁</button>
+    <div class="homeFoot">
+      <span id="homeStars" class="pill">⭐ 0 / 24</span>
+      <button id="btnParent" class="parentBtn"><span class="ring"></span>👪 Người lớn <small>(giữ 2 giây)</small></button>
+    </div>
+  </section>
+
+  <!-- BẢN ĐỒ THỬ THÁCH -->
+  <section id="map" class="screen">
+    <div class="topbar">
+      <button class="round" data-go="home" aria-label="Về nhà">🏠</button>
+      <div class="title">⭐ Thử thách</div>
+      <span id="mapStars" class="pill">⭐ 0</span>
+    </div>
+    <div id="mapPath" class="mapPath"></div>
+  </section>
+
+  <!-- PHÒNG THAY ĐỒ -->
+  <section id="play" class="screen">
+    <div class="topbar">
+      <button id="btnBack" class="round" aria-label="Quay lại">🏠</button>
+      <div id="themeBadge" class="title"></div>
+      <button id="btnMusic" class="round" aria-label="Nhạc">🎵</button>
+    </div>
+    <div class="playMain">
+      <div class="stage">
+        <div id="doll" class="doll"></div>
+        <div id="mascotWrap" class="mascotWrap">
+          <div id="bubble" class="bubble hidden"></div>
+          <div id="mascot" class="mascot"></div>
+        </div>
+        <div id="sparkles"></div>
+      </div>
+      <div class="tray">
+        <div id="tabs" class="tabs"></div>
+        <div id="items" class="items"></div>
+        <div class="trayBtns">
+          <button id="btnSnap" class="act snap hidden" aria-label="Chụp ảnh">📸</button>
+          <button id="btnDone" class="act done" aria-label="Xong">✔</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SỔ HÌNH DÁN -->
+  <section id="book" class="screen">
+    <div class="topbar">
+      <button class="round" data-go="home" aria-label="Về nhà">🏠</button>
+      <div class="title">📒 Sổ hình dán</div>
+      <span id="bookCount" class="pill">0 / 24</span>
+    </div>
+    <div id="bookGrid" class="bookGrid"></div>
+  </section>
+
+  <!-- ALBUM ẢNH -->
+  <section id="album" class="screen">
+    <div class="topbar">
+      <button class="round" data-go="home" aria-label="Về nhà">🏠</button>
+      <div class="title">📸 Album của Mi</div>
+      <span id="albumCount" class="pill">0</span>
+    </div>
+    <div id="albumGrid" class="albumGrid"></div>
+  </section>
+
+  <!-- KẾT QUẢ -->
+  <div id="result" class="overlay hidden">
+    <div class="card resultCard">
+      <div id="resPhoto" class="resPhoto"></div>
+      <div id="judges" class="judges"></div>
+      <div id="resStars" class="resStars"></div>
+      <div id="resCheck" class="resCheck"></div>
+      <div class="resBtns">
+        <button id="resRetry" class="act retry" aria-label="Chơi lại">🔄</button>
+        <button id="resNext" class="act done" aria-label="Tiếp tục">▶</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MỞ QUÀ -->
+  <div id="giftOv" class="overlay hidden">
+    <div class="card giftCard">
+      <div id="giftTitle" class="giftTitle">Quà của bé!</div>
+      <button id="giftBox" class="giftBox" aria-label="Mở quà">🎁</button>
+      <div id="giftContent" class="giftContent"></div>
+      <button id="giftOk" class="act done hidden" aria-label="Nhận quà">✔</button>
+    </div>
+  </div>
+
+  <!-- ẢNH PHÓNG TO -->
+  <div id="photoOv" class="overlay hidden">
+    <div class="card photoCard">
+      <div id="photoBig" class="photoBig"></div>
+      <button id="photoClose" class="act done" aria-label="Đóng">✔</button>
+    </div>
+  </div>
+
+  <!-- NHẮC NGHỈ -->
+  <div id="breakOv" class="overlay hidden">
+    <div class="card breakCard">
+      <div id="breakDoll" class="breakDoll"></div>
+      <p class="big-t">Mi buồn ngủ rồi… 😴</p>
+      <p>Bé nghỉ mắt một chút, uống nước rồi chơi tiếp nhé!</p>
+      <button id="breakOk" class="act done" aria-label="Đồng ý">✔</button>
+    </div>
+  </div>
+
+  <!-- GÓC NGƯỜI LỚN -->
+  <div id="parentOv" class="overlay hidden">
+    <div class="card parentCard">
+      <h2>👪 Góc người lớn</h2>
+      <label class="row"><span>🗣️ Giọng đọc</span><input type="checkbox" id="optVoice"></label>
+      <p id="voiceNote" class="note"></p>
+      <label class="row"><span>🎵 Nhạc nền</span><input type="checkbox" id="optMusic"></label>
+      <label class="row"><span>🔊 Hiệu ứng âm thanh</span><input type="checkbox" id="optSfx"></label>
+      <label class="row"><span>⏰ Nhắc bé nghỉ mắt sau</span>
+        <select id="optBreak"><option value="0">Tắt</option><option value="10">10 phút</option><option value="15">15 phút</option><option value="20">20 phút</option><option value="30">30 phút</option></select></label>
+      <p class="note">Game không có quảng cáo, không mua trong game và không thu thập dữ liệu. Tiến trình chỉ lưu trên máy này.</p>
+      <div class="parentBtns">
+        <button id="optReset" class="btnText danger">Xóa tiến trình</button>
+        <button id="optClose" class="btnText ok">Đóng</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="rotateHint" class="toast hidden"></div>
+
+  <script src="art.js"></script>
+  <script src="data.js"></script>
+  <script src="audio.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
