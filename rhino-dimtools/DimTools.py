@@ -15,6 +15,7 @@ Chỉ áp dụng cho Linear dimension (ngang, dọc, xoay, aligned).
 Giá trị đo được kiểm tra trước/sau: dim nào bị đổi số đo sẽ được bỏ qua.
 Chạy: _-RunPythonScript "đường_dẫn\\DimTools.py"  (hoặc mở bằng ScriptEditor)
 """
+import sys
 import System
 import Rhino
 import Rhino.Geometry as rg
@@ -352,6 +353,44 @@ def cmd_resettext():
     finish(n, len(dims), "ResetText")
 
 
+# ----------------------------------------------------------------- Debug
+def cmd_debug():
+    """In thông tin dim và thử từng cách ghi, không sửa gì trong file."""
+    dims = get_dims("Chọn 1-2 dim để kiểm tra")
+    print("Rhino {} | Python {}".format(Rhino.RhinoApp.Version, sys.version.split()[0]))
+    for obj, d in dims:
+        print("---- dim {} | type={} | aligned={} | value={}".format(
+            obj.Id, d.AnnotationType, getattr(d, "Aligned", "?"), d.NumericValue))
+        pl = d.Plane
+        print("plane O={} X={} Y={}".format(pl.Origin, pl.XAxis, pl.YAxis))
+        for nm in NAMES_P1 + NAMES_P2 + NAMES_DL:
+            try:
+                print("  {} = {}".format(nm, getattr(d, nm)))
+            except Exception as e:
+                print("  {} -> lỗi {}".format(nm, e))
+        try:
+            pl, p1, p2, dl = dim_points(d)
+            print("  3D: p1={} p2={} dl={}".format(p1, p2, dl))
+        except Exception as e:
+            print("  dim_points lỗi: {}".format(e))
+            continue
+        # thử dời đường dim ra 10 đơn vị
+        new_dl = dl + pl.YAxis * 10.0
+        for fn in (_try_setters, _try_setlocations, _try_create):
+            try:
+                cand = fn(d.Duplicate(), p1, p2, new_dl)
+                if cand is None:
+                    print("  {}: trả về None".format(fn.__name__))
+                    continue
+                q = dim_points(cand)
+                print("  {}: ok={} p1={} p2={} dl={} value={}".format(
+                    fn.__name__, _verify(cand, p1, p2, new_dl, d.NumericValue),
+                    q[1], q[2], q[3], cand.NumericValue))
+            except Exception as e:
+                print("  {}: lỗi {}".format(fn.__name__, e))
+    print("Debug xong: copy toàn bộ dòng lệnh (F2) gửi lại.")
+
+
 # ----------------------------------------------------------------- main
 COMMANDS = {
     "CutDim": cmd_cutdim,
@@ -359,11 +398,12 @@ COMMANDS = {
     "AlignDim": cmd_aligndim,
     "SpaceDim": cmd_spacedim,
     "ResetText": cmd_resettext,
+    "Debug": cmd_debug,
 }
 
 
 def main():
-    names = ["CutDim", "FixExt", "AlignDim", "SpaceDim", "ResetText"]
+    names = ["CutDim", "FixExt", "AlignDim", "SpaceDim", "ResetText", "Debug"]
     choice = rs.GetString("DimTools - chọn chức năng", sticky("last", "CutDim"), names)
     if choice not in COMMANDS:
         return
