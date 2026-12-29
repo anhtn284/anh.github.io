@@ -96,14 +96,16 @@ Hộp thoại nhớ lựa chọn của lần chạy trước (trong cùng một 
 Dùng **trước** `TaoThungCarton.py`: tìm cách xếp các bộ phận sofa tháo rời gọn nhất, rồi (tuỳ chọn) tự tạo thùng cho từng khối hàng.
 
 ## Chuẩn bị model
-- Mỗi bộ phận là **1 group**: khung dưới, lưng ghế, tay trái, tay phải, từng đệm ngồi, từng đệm lưng, từng gối tay, chân sofa (mỗi chân 1 group, hoặc vài chân chung 1 group).
-- Đặt tên group có chữ *khung, lưng, tay, đệm ngồi, đệm lưng, gối, chân* thì script tự nhận loại bộ phận (sửa lại được trong bảng).
+- Mỗi bộ phận là **1 group**: khung dưới, lưng ghế, tay trái, tay phải, từng đệm ngồi, từng đệm lưng, từng gối tay, chân sofa (mỗi chân 1 group, hoặc vài chân chung 1 group). Group lồng nhau được: script lấy group lớn nhất bao quanh.
+- Các phần **may liền / dán liền** (vd. khung dưới + đệm ngồi) thì group chung thành 1 bộ phận.
+- Đối tượng **không group** được tính là 1 bộ phận riêng (script không tự gộp).
+- Script tự nhận loại bộ phận theo tên group, tên đối tượng rồi tên layer: *khung/base, lưng, tay/arm, đệm ngồi/seat, đệm lưng/back, gối/đệm tay, chân/leg* (sửa lại được trong bảng). Đường cong, chữ, kích thước trong group được bỏ qua.
 - Bộ phận phải là khối (Brep / Extrusion / Mesh / SubD / Block). Khung nên dựng **đúng hình thật** (rỗng gầm, có lòng) để script nhét đệm, gối, chân vào chỗ lõm.
 
 ## Cách chạy
 1. `_-ScriptEditor _R "…\XepSofa.py"` → chọn tất cả group bộ phận → Enter.
 2. Bảng **Xếp sofa vào thùng**:
-   - **Bộ phận**: mỗi dòng 1 group – *Loại*, *Loại đệm* (tự điền % nén), *Nén dày %*, *Bóp ngang %*, *Hướng đặt* (mặc định *Mọi hướng*). Thiết lập được nhớ trên đối tượng cho lần sau.
+   - **Bộ phận**: mỗi dòng 1 group – *Loại*, *Loại đệm* (tự điền % nén), *Nén dày %*, *hoặc mm*, *Bóp ngang %*, *Hướng đặt* (mặc định *Mọi hướng*). Thiết lập được nhớ trên đối tượng cho lần sau.
    - **Giới hạn thùng**: tổng 3 chiều phủ bì (mặc định 2600), độ dày bìa, khe hở → script tự trừ ra tổng 3 chiều tối đa của khối hàng.
    - **Tính toán**: cỡ ô voxel (mặc định 20 mm), thời gian thử (mặc định 20 s), *Nhét vào chỗ lõm*, *Tự chạy TaoThungCarton*.
 3. Bấm **Xếp hàng**. Dòng lệnh hiện tiến độ; **Esc** để dừng sớm (giữ phương án tốt nhất đến lúc đó).
@@ -113,15 +115,19 @@ Dùng **trước** `TaoThungCarton.py`: tìm cách xếp các bộ phận sofa t
 ## Nén đệm
 - **Cách A – theo loại đệm**: chọn trong danh sách (Đệm ngồi mút + bông 12%, Đệm lưng bông / mút vụn 18%, Gối tay bông 20%, Không nén 0%) hoặc sửa số % trực tiếp. Tối đa 40% (không hút chân không).
 - **Cách C – số đo thực tế**: nút *Thêm loại đệm từ số đo thực tế…* → nhập tên, thành phần (vd. *mút D30 100 + bông 20*), **dày tự do** và **dày khi ép tay** → script tính % nén và lưu vào thư viện (`XepSofa_loai_dem.json` trong thư mục người dùng), dùng được cho mọi mẫu sau.
-- Nén theo **chiều mỏng nhất** của đệm; *Bóp ngang* (tuỳ chọn, ≤ 15%) bóp hai chiều còn lại.
+- **Nén theo mm**: ô *hoặc mm* (khác 0 thì dùng thay cho %). Dùng cho bộ phận chỉ một phần nén được, vd. khung + đệm ngồi may liền: nhập 15–20 mm.
+- Nén theo **chiều mỏng nhất** của bộ phận; *Bóp ngang* (tuỳ chọn, ≤ 15%) bóp hai chiều còn lại.
 - Đệm thừa chút ít so với ô voxel thì được bóp thêm cho vừa (≤ 35% cạnh ô, tổng không quá 40%) – số % thực tế ghi trong bảng kết quả.
 
 ## Script tối ưu thế nào
-- Mỗi bộ phận được chia thành ô lập phương (voxel) theo hình thật. Bộ phận nghiêng (vd. đệm lưng) được tự xoay thẳng trước.
+- Script rải điểm trên bề mặt từng bộ phận rồi chia mặt bằng thành ô (mặc định 20 mm), chiều đứng tính mịn hơn (¼ ô = 5 mm) để chồng nhiều tầng không bị hao. Bộ phận đặt nghiêng (đệm lưng, khung gỗ lưng) được tự xoay thẳng trước. Đúng cả với bộ phận ghép từ mặt hở, viền chồng nhau, lưới không kín.
+- Giới hạn tổng 3 chiều được kiểm theo **kích thước thật** của khối hàng (không làm tròn theo ô).
+- Tìm 2 tầng: thử hàng trăm thứ tự xếp trên lưới thô (ô 40 mm), rồi tính lại chính xác trên lưới mịn cho các phương án tốt nhất.
 - Bộ phận được **thả từ trên xuống** như người đóng gói đặt tay, thử 24 hướng xoay, chọn chỗ làm thùng thấp nhất và ít khe hở nhất. Nhờ vậy đệm rơi được vào lòng khung lật ngửa, khung úp được lên trên đệm, chân sofa nhét vào khe còn trống (phụ kiện luôn xếp cuối).
 - Thử nhiều kích thước đáy thùng và nhiều thứ tự xếp trong thời gian cho phép, chọn phương án: **ít thùng nhất** → mỗi thùng phủ bì ≤ giới hạn → **tổng thể tích nhỏ nhất**.
 - Bộ phận tự nó đã vượt giới hạn (vd. khung dài) được 1 thùng riêng ôm sát, vẫn nhét đồ khác vào lòng nó; kết quả ghi ✗.
-- Không có dung sai giữa các bộ phận (xếp sát nhau); sai số chỉ do làm tròn theo ô voxel – ô nhỏ hơn thì sát hơn nhưng chậm hơn.
+- Không có dung sai giữa các bộ phận (xếp sát nhau); sai số chỉ do làm tròn mặt bằng theo ô – ô nhỏ hơn thì sát hơn nhưng chậm hơn.
+- Bằng điểm nhau thì ưu tiên thùng thấp (hàng nằm, vững hơn).
 
 ## Lưu ý
 - Kết quả là **tốt nhất trong số phương án đã thử**, không phải tối ưu tuyệt đối. Tăng thời gian thử nếu muốn tìm thêm.

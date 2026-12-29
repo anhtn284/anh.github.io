@@ -94,22 +94,24 @@ def strip_vn(s):
     return "".join(ch for ch in s if unicodedata.category(ch) != "Mn").lower()
 
 
-def guess_role(name):
-    n = strip_vn(name)
+def guess_role(*names):
+    """Đoán loại bộ phận theo tên (group, tên đối tượng, layer – lần lượt, cái nào nhận ra trước thì lấy)."""
     rules = [
-        ("acc", ("chan", "leg", "phu kien", "oc vit", "tui")),
-        ("seat", ("dem ngoi", "seat")),               # trước "goi" vì "ngoi" chứa "goi"
-        ("back", ("dem lung", "dem tua", "back cushion", "cushion back")),
-        ("pillow", ("goi", "pillow")),
-        ("backrest", ("lung", "backrest", "back")),
+        ("acc", ("chan", "leg", "phu kien", "oc vit", "tui", "foot")),
+        ("seat", ("dem ngoi", "demngoi", "seat")),               # trước "goi" vì "ngoi" chứa "goi"
+        ("back", ("dem lung", "demlung", "dem tua", "back cushion", "cushion back", "back")),
+        ("pillow", ("dem tay", "demtay", "goi", "pillow", "arm pad", "armpad")),
+        ("backrest", ("lung ghe", "lungghe", "khung lung", "backrest", "back frame", "lung")),
         ("arm", ("tay", "arm")),
-        ("frame", ("khung", "frame", "base", "than")),
+        ("frame", ("khung", "frame", "base", "than", "de ghe")),
         ("seat", ("dem", "cushion")),
     ]
-    for role, keys in rules:
-        for key in keys:
-            if key in n:
-                return role
+    for name in names:
+        n = strip_vn(name).replace("_", " ").replace("-", " ")
+        for role, keys in rules:
+            for key in keys:
+                if key in n:
+                    return role
     return "other"
 
 
@@ -158,84 +160,147 @@ def rot_dims(dims, rot):
 
 
 # =====================================================================
-#  HÌNH VOXEL CỦA 1 BỘ PHẬN
-#  columns: {(i, j): [(k0, k1), ...]}  ô (i,j,k) bị chiếm khi k0 <= k < k1
+#  HÌNH CỦA 1 BỘ PHẬN THEO TỪNG HƯỚNG
+#  Mặt bằng chia ô r x r (mm); chiều đứng tính theo đơn vị zu (mm, mịn hơn, mặc định r/4) để
+#  các bộ phận chồng lên nhau không bị làm tròn mất nhiều.
+#  Mỗi cột (i, j) chỉ cần đáy và đỉnh: bộ phận được thả từ trên xuống.
 # =====================================================================
-def box_columns(nx, ny, nz):
-    return {(i, j): [(0, nz)] for i in range(nx) for j in range(ny)}
-
-
-def columns_volume(cols):
-    return sum(k1 - k0 for iv in cols.values() for k0, k1 in iv)
-
-
 class Orient(object):
-    """Một hướng đặt: kích thước ô, đáy (-bottom), đỉnh của từng cột."""
-    __slots__ = ("rot", "dims", "nb", "topm", "area")
+    """Một hướng đặt: dims = (ô X, ô Y, đơn vị Z); nb = -đáy, topm = đỉnh của từng cột (NEG: cột trống)."""
+    __slots__ = ("rot", "dims", "nb", "topm", "area", "fill", "real")
 
-    def __init__(self, rot, dims, nb, topm, area):
-        self.rot, self.dims, self.nb, self.topm, self.area = rot, dims, nb, topm, area
-
-
-def _grid_np(cols, dims):
-    g = np.zeros(dims, dtype=bool)
-    for (i, j), iv in cols.items():
-        for k0, k1 in iv:
-            g[i, j, k0:k1] = True
-    return g
+    def __init__(self, rot, dims, nb, topm, area, fill, real):
+        self.rot, self.dims, self.nb, self.topm, self.area, self.fill = rot, dims, nb, topm, area, fill
+        self.real = real                       # kích thước thật theo hướng này (mm)
 
 
-def make_orients(cols, dims, allowed):
-    """Các hướng khác nhau (bỏ hướng trùng hình)."""
-    out, seen = [], set()
+def surface_points(vf, fi, h):
+    """Rải điểm trên bề mặt lưới (đỉnh, tâm tam giác, lưới điểm trên tam giác lớn), bỏ điểm trùng.
+    vf: [x, y, z, ...]; fi: [a, b, c, ...] (tam giác); h: khoảng cách điểm tối đa (mm)."""
+    q = h / 2.0
     if HAVE_NP:
-        g0 = _grid_np(cols, dims)
-        for rot in allowed:
-            perm, sg = ROTS[rot]
-            g = g0.transpose(perm)
-            for a in range(3):
-                if sg[a] < 0:
-                    g = np.flip(g, a)
-            pres = g.any(axis=2)
-            nz = g.shape[2]
-            bottom = g.argmax(axis=2)
-            top = nz - g[:, :, ::-1].argmax(axis=2)
-            nb = np.where(pres, -bottom, NEG).astype(np.int64)
-            topm = np.where(pres, top, NEG).astype(np.int64)
-            key = (g.shape, nb.tobytes(), topm.tobytes())
-            if key in seen:
-                continue
+        V = np.asarray(vf, dtype=float).reshape(-1, 3)
+        T = np.asarray(fi, dtype=np.int64).reshape(-1, 3)
+        pts = [V]
+        if len(T):
+            tri = V[T]
+            pts.append(tri.mean(axis=1))
+            e = np.maximum(np.maximum(np.linalg.norm(tri[:, 1] - tri[:, 0], axis=1),
+                                      np.linalg.norm(tri[:, 2] - tri[:, 1], axis=1)),
+                           np.linalg.norm(tri[:, 0] - tri[:, 2], axis=1))
+            subs = np.minimum(np.ceil(e / h), 600).astype(np.int64)
+            cache = {}
+            for t_ in np.nonzero(subs > 1)[0]:
+                sdv = int(subs[t_])
+                if sdv not in cache:
+                    cache[sdv] = np.array([(u, v) for u in range(sdv + 1) for v in range(sdv + 1 - u)],
+                                          dtype=float) / sdv
+                uv = cache[sdv]
+                a, b, c = tri[t_]
+                pts.append(a + np.outer(uv[:, 0], b - a) + np.outer(uv[:, 1], c - a))
+        P = np.vstack(pts)
+        _, keep = np.unique(np.round(P / q).astype(np.int64), axis=0, return_index=True)
+        return P[keep]
+    nv = len(vf) // 3
+    V = [(vf[3 * i], vf[3 * i + 1], vf[3 * i + 2]) for i in range(nv)]
+    seen, out = set(), []
+
+    def add(p_):
+        key = (int(round(p_[0] / q)), int(round(p_[1] / q)), int(round(p_[2] / q)))
+        if key not in seen:
             seen.add(key)
-            out.append(Orient(rot, tuple(g.shape), nb, topm, int(pres.sum())))
-        return out
-    # --- Python thuần
-    cells = [(i, j, k) for (i, j), iv in cols.items() for k0, k1 in iv for k in range(k0, k1)]
+            out.append(p_)
+    for p_ in V:
+        add(p_)
+    for t_ in range(len(fi) // 3):
+        a, b, c = V[fi[3 * t_]], V[fi[3 * t_ + 1]], V[fi[3 * t_ + 2]]
+        e = max(math.dist(a, b), math.dist(b, c), math.dist(c, a))
+        sdv = int(min(math.ceil(e / h), 600))
+        if sdv <= 1:
+            add(tuple((a[k] + b[k] + c[k]) / 3.0 for k in range(3)))
+            continue
+        for u in range(sdv + 1):
+            for v in range(sdv + 1 - u):
+                add(tuple(a[k] + (b[k] - a[k]) * u / sdv + (c[k] - a[k]) * v / sdv for k in range(3)))
+    return out
+
+
+def _cells(v, unit):
+    return max(1, int(math.ceil(v / unit - 1e-6)))
+
+
+def make_orients(P, size, r, zu, allowed, exact=True):
+    """P: điểm bề mặt (hệ riêng, mm, trong [0, size]). size: kích thước (mm).
+    Trả về các hướng khác nhau (bỏ hướng trùng hình)."""
+    out, seen = [], set()
     for rot in allowed:
         perm, sg = ROTS[rot]
-        nd = rot_dims(dims, rot)
-        bot, top = {}, {}
-        for c in cells:
-            q = [0, 0, 0]
-            for a in range(3):
-                v = c[perm[a]]
-                q[a] = v if sg[a] > 0 else dims[perm[a]] - 1 - v
-            key2 = (q[0], q[1])
-            if key2 in bot:
-                if q[2] < bot[key2]:
-                    bot[key2] = q[2]
-                if q[2] + 1 > top[key2]:
-                    top[key2] = q[2] + 1
+        sz = [size[perm[a]] for a in range(3)]
+        nx, ny, nz = _cells(sz[0], r), _cells(sz[1], r), _cells(sz[2], zu)
+        if not exact or P is None or len(P) == 0:
+            if HAVE_NP:
+                nb = np.zeros((nx, ny), dtype=np.int64)
+                tm = np.full((nx, ny), nz, dtype=np.int64)
             else:
-                bot[key2] = q[2]
-                top[key2] = q[2] + 1
-        nb = [[-bot[(i, j)] if (i, j) in bot else NEG for j in range(nd[1])] for i in range(nd[0])]
-        topm = [[top[(i, j)] if (i, j) in top else NEG for j in range(nd[1])] for i in range(nd[0])]
-        key = (nd, tuple(map(tuple, nb)), tuple(map(tuple, topm)))
+                nb = [[0] * ny for _ in range(nx)]
+                tm = [[nz] * ny for _ in range(nx)]
+            key = (nx, ny, nz)
+        elif HAVE_NP:
+            Q = P[:, list(perm)] * np.array(sg, dtype=float) + np.array(
+                [sz[a] if sg[a] < 0 else 0.0 for a in range(3)])
+            i = np.clip(np.floor(Q[:, 0] / r).astype(np.int64), 0, nx - 1)
+            j = np.clip(np.floor(Q[:, 1] / r).astype(np.int64), 0, ny - 1)
+            idx = i * ny + j
+            zmin = np.full(nx * ny, np.inf)
+            zmax = np.full(nx * ny, -np.inf)
+            np.minimum.at(zmin, idx, Q[:, 2])
+            np.maximum.at(zmax, idx, Q[:, 2])
+            pres = np.isfinite(zmin)
+            b0 = np.clip(np.floor(np.where(pres, zmin, 0) / zu + 0.02), 0, nz - 1).astype(np.int64)
+            t0 = np.clip(np.ceil(np.where(pres, zmax, 0) / zu - 0.02), 0, nz).astype(np.int64)
+            t0 = np.maximum(t0, b0 + 1)
+            nb = np.where(pres, -b0, NEG).reshape(nx, ny)
+            tm = np.where(pres, t0, NEG).reshape(nx, ny)
+            key = ((nx, ny, nz), nb.tobytes(), tm.tobytes())
+        else:
+            lo = {}
+            sh = [sz[a] if sg[a] < 0 else 0.0 for a in range(3)]
+            for p_ in P:
+                x = p_[perm[0]] * sg[0] + sh[0]
+                y = p_[perm[1]] * sg[1] + sh[1]
+                z = p_[perm[2]] * sg[2] + sh[2]
+                kk = (min(nx - 1, max(0, int(x // r))), min(ny - 1, max(0, int(y // r))))
+                if kk in lo:
+                    if z < lo[kk][0]:
+                        lo[kk][0] = z
+                    if z > lo[kk][1]:
+                        lo[kk][1] = z
+                else:
+                    lo[kk] = [z, z]
+            nb = [[NEG] * ny for _ in range(nx)]
+            tm = [[NEG] * ny for _ in range(nx)]
+            for (ii, jj), (z0, z1) in lo.items():
+                b0 = min(nz - 1, max(0, int(math.floor(z0 / zu + 0.02))))
+                nb[ii][jj] = -b0
+                tm[ii][jj] = min(nz, max(b0 + 1, int(math.ceil(z1 / zu - 0.02))))
+            key = ((nx, ny, nz), tuple(map(tuple, nb)), tuple(map(tuple, tm)))
         if key in seen:
             continue
         seen.add(key)
-        out.append(Orient(rot, nd, nb, topm, len(bot)))
+        if HAVE_NP:
+            pres = tm > NEG // 2
+            area = int(pres.sum())
+            fill = int((tm + nb)[pres].sum())
+        else:
+            area = sum(1 for row in tm for v in row if v > NEG // 2)
+            fill = sum(tm[a][b] + nb[a][b] for a in range(nx) for b in range(ny) if tm[a][b] > NEG // 2)
+        out.append(Orient(rot, (nx, ny, nz), nb, tm, area, fill, tuple(sz)))
     return out
+
+
+def part_volume(o, r, zu):
+    """Thể tích chiếm chỗ (mm³) theo cột đáy–đỉnh."""
+    return o.fill * r * r * zu
 
 
 # =====================================================================
@@ -321,16 +386,18 @@ def do_place(H, o, x, y, dz):
 
 # =====================================================================
 #  XẾP 1 THÙNG / NHIỀU THÙNG
+#  G = {"r": ô mặt bằng (mm), "zu": đơn vị chiều đứng (mm), "smax": tổng 3 chiều hàng tối đa (mm)}
 # =====================================================================
 def pack_box(parts, L, W, hcap, step=1):
+    """L, W: ô; hcap: đơn vị zu. Trả về (placed, left, (ô X dùng, ô Y dùng, cao zu))."""
     H = new_height(L, W)
     cur_h, placed, left = 0, [], []
     for p in parts:
         best = None
         for o in p["orients"]:
-            r = best_place(H, o, hcap, cur_h, step)
-            if r is not None and (best is None or r[0] < best[0]):
-                best = (r[0], o, r[1], r[2], r[3])
+            r_ = best_place(H, o, hcap, cur_h, step)
+            if r_ is not None and (best is None or r_[0] < best[0]):
+                best = (r_[0], o, r_[1], r_[2], r_[3])
         if best is None:
             left.append(p)
             continue
@@ -345,48 +412,80 @@ def pack_box(parts, L, W, hcap, step=1):
     return placed, left, (ux, uy, cur_h)
 
 
-def footprints(parts, smax, rnd=None, limit=18):
-    """Các đáy thùng (L >= W, đơn vị ô) đáng thử: mặt của bộ phận to nhất, nới thêm 1 kích thước
-    của bộ phận khác (xếp cạnh nhau)."""
-    bv = lambda p: p["dims"][0] * p["dims"][1] * p["dims"][2]
-    ranked = sorted(parts, key=lambda p: (-bv(p), -max(p["dims"])))
-    big = ranked[0] if rnd is None else rnd.choice(ranked[:3])
-    a, b, c = sorted(big["dims"], reverse=True)
-    ext = {0}
+def box_mm(used, G):
+    return (used[0] * G["r"], used[1] * G["r"], used[2] * G["zu"])
+
+
+def real_extents(placed, G):
+    """Kích thước thật của khối hàng đã xếp (mm) – không làm tròn theo ô."""
+    if not placed:
+        return (0.0, 0.0, 0.0)
+    return (max(q["x"] * G["r"] + q["o"].real[0] for q in placed),
+            max(q["y"] * G["r"] + q["o"].real[1] for q in placed),
+            max(q["z"] * G["zu"] + q["o"].real[2] for q in placed))
+
+
+def footprints(parts, G, rnd=None, limit=24):
+    """Các đáy thùng (ô L >= ô W, kèm kích thước thật mm) đáng thử: mặt của mấy bộ phận lớn nhất,
+    và các mặt đó nới thêm 1 kích thước của bộ phận khác (xếp cạnh nhau)."""
+    r, smax = G["r"], G["smax"]
+    bv = lambda p: p["size"][0] * p["size"][1] * p["size"][2]
+    ranked = sorted(parts, key=lambda p: (-bv(p), -max(p["size"])))
+    bigs = ranked[:4]
+    ext = {0.0}
     for p in parts:
-        if p is big:
-            continue
-        ds = sorted(p["dims"])
-        ext.update(ds[:2])
+        ext.update(sorted(p["size"])[:2])
     ext = sorted(ext)
-    cand = set()
-    for (u, v, h) in ((a, b, c), (a, c, b), (b, c, a)):
-        for e1 in ext:
-            for e2 in ext:
-                L, W = u + e1, v + e2
-                if L < W:
-                    L, W = W, L
-                if L + W + h <= smax:
-                    cand.add((L, W))
-    cand = sorted(cand, key=lambda lw: (lw[0] * lw[1], lw))
-    if len(cand) <= limit:
-        return cand
-    if rnd is None:                          # rải đều từ nhỏ tới lớn
-        idx = sorted(set(int(round(i * (len(cand) - 1) / (limit - 1))) for i in range(limit)))
-        return [cand[i] for i in idx]
-    keep = [cand[0], cand[-1]]
-    return keep + rnd.sample(cand[1:-1], limit - 2)
+    pure, more = {}, {}
+
+    def put(dst, lm, wm, h):
+        if lm < wm:
+            lm, wm = wm, lm
+        if lm + wm + h > smax + 1e-6:
+            return
+        key = (_cells(lm, r), _cells(wm, r))
+        if key not in dst or lm + wm < sum(dst[key]):
+            dst[key] = (lm, wm)
+    for big in bigs:
+        a, b, c = sorted(big["size"], reverse=True)
+        for (u, v, h) in ((a, b, c), (a, c, b), (b, c, a)):
+            put(pure, u, v, h)
+            for e1 in ext:
+                for e2 in ext:
+                    if e1 or e2:
+                        put(more, u + e1, v + e2, h)
+    fmt = lambda d: [(k_[0], k_[1], v_[0], v_[1]) for k_, v_ in sorted(d.items(), key=lambda kv: (kv[0][0] * kv[0][1], kv[0]))]
+    first = fmt(pure)
+    rest = [c_ for c_ in fmt(more) if (c_[0], c_[1]) not in pure]
+    room = max(0, limit - len(first))
+    if len(rest) > room:
+        if rnd is None:                          # rải đều từ nhỏ tới lớn
+            idx = sorted(set(int(round(i * (len(rest) - 1) / max(1, room - 1))) for i in range(room)))
+            rest = [rest[i] for i in idx]
+        else:
+            rest = rnd.sample(rest, room)
+    return first + rest
 
 
-def is_over(p, smax):
-    return sum(p["dims"]) > smax
+def coarse_res(r):
+    """Cỡ ô lưới thô dùng để tìm phương án (None nếu lưới mịn đã đủ thô)."""
+    return max(40.0, 1.6 * r) if r < 40.0 else None
 
 
-def greedy_boxes(order, smax, rnd=None, step=1, fp_limit=18):
+def make_grid(r, smax):
+    return {"r": float(r), "zu": float(r) / 4.0, "smax": float(smax)}
+
+
+def is_over(p, G):
+    return sum(p["size"]) > G["smax"] + 1e-6
+
+
+def greedy_boxes(order, G, rnd=None, step=1, fp_limit=24, metric="vol"):
+    zu, smax = G["zu"], G["smax"]
     remaining, boxes = list(order), []
     # 1) bộ phận quá khổ (tổng 3 chiều > giới hạn ở mọi hướng): mỗi cái 1 thùng ôm sát nó,
     #    vẫn tận dụng lòng/gầm của nó để nhét đồ khác (không làm thùng to thêm)
-    for big in [p for p in order if is_over(p, smax)]:
+    for big in [p for p in order if is_over(p, G)]:
         if big not in remaining:
             continue
         rest = [p for p in remaining if p is not big]
@@ -400,46 +499,73 @@ def greedy_boxes(order, smax, rnd=None, step=1, fp_limit=18):
                 continue
             placed[0]["part"] = big
             pv = sum(q["part"]["vol"] for q in placed)
-            score = (-pv, Hh, o.rot)
+            score = (-pv, Hh * zu, o.rot)
             if best is None or score < best[0]:
                 best = (score, placed, left, (L, W, Hh))
         if best is None:
             continue
         _, placed, left, used = best
-        boxes.append({"placed": placed, "dims": used, "over": True})
+        boxes.append({"placed": placed, "dims": used, "mm": real_extents(placed, G), "over": True})
         remaining = [p for p in left if p is not big]
     while remaining:
-        best = None
-        for L, W in footprints(remaining, smax, rnd, fp_limit):
-            placed, left, used = pack_box(remaining, L, W, smax - L - W, step)
+        best, alts = None, []
+        for L, W, lm, wm in footprints(remaining, G, rnd, fp_limit):
+            # chiều cao cho phép tính theo đáy THẬT (không làm tròn ô), kiểm lại sau khi xếp
+            hcap = int(math.floor((smax - lm - wm) / zu + 1e-9))
+            placed, left, used = pack_box(remaining, L, W, hcap, step)
+            ext = real_extents(placed, G)
+            if placed and sum(ext) > smax + 1e-6:
+                hcap -= int(math.ceil((sum(ext) - smax) / zu))
+                placed, left, used = pack_box(remaining, L, W, hcap, step) if hcap > 0 else ([], remaining, None)
+                ext = real_extents(placed, G)
+                if placed and sum(ext) > smax + 1e-6:
+                    continue
             if not placed:
                 continue
             pv = sum(q["part"]["vol"] for q in placed)
-            score = (-pv, used[0] * used[1] * used[2])
+            bv = ext[0] * ext[1] * ext[2]
+            # bằng nhau thì ưu tiên thùng thấp (hàng nằm, vững hơn)
+            if metric == "fill":                 # thùng đầy nhất (ít khoảng trống)
+                score = (-round(20.0 * pv / max(bv, 1.0)), -pv, round(bv / 1e6), ext[2])
+            else:                                # nhét được nhiều hàng nhất
+                score = (-pv, round(bv / 1e6), ext[2])
+            alts.append((score, placed, left, used))
             if best is None or score < best[0]:
                 best = (score, placed, left, used)
-        if best is None:                         # không bộ phận nào vừa: thùng quá khổ riêng
+        if rnd is not None and len(alts) > 1:     # lần thử ngẫu nhiên: đôi khi chọn thùng tốt nhì / ba
+            alts.sort(key=lambda t: t[0])
+            uniq, seen_ = [], set()
+            for t in alts:
+                k_ = frozenset(id(q["part"]) for q in t[1])
+                if k_ not in seen_:
+                    seen_.add(k_)
+                    uniq.append(t)
+            x_ = rnd.random()
+            best = uniq[0] if x_ < 0.55 or len(uniq) == 1 else (uniq[1] if x_ < 0.85 or len(uniq) == 2 else uniq[2])
+        if best is None:                         # không bộ phận nào vừa: thùng riêng
             p = remaining.pop(0)
             o = p["orients"][0]
-            boxes.append({"placed": [{"part": p, "o": o, "x": 0, "y": 0, "z": 0}], "dims": o.dims, "over": True})
+            boxes.append({"placed": [{"part": p, "o": o, "x": 0, "y": 0, "z": 0}], "dims": o.dims,
+                          "mm": box_mm(o.dims, G), "over": True})
             continue
         _, placed, left, used = best
-        boxes.append({"placed": placed, "dims": used, "over": False})
+        boxes.append({"placed": placed, "dims": used, "mm": real_extents(placed, G), "over": False})
         remaining = left
     return boxes
 
 
 def solution_score(boxes):
     over = sum(1 for b in boxes if b["over"])
-    vol = sum(b["dims"][0] * b["dims"][1] * b["dims"][2] for b in boxes)
-    return (over, len(boxes), vol)
+    vol = sum(b["mm"][0] * b["mm"][1] * b["mm"][2] for b in boxes)
+    return (over, len(boxes), round(vol / 1e6))
 
 
 def base_orders(parts):
-    by_role = sorted(parts, key=lambda p: (ROLE_RANK.get(p["role"], 3), -p["vol"]))
-    by_vol = sorted(parts, key=lambda p: (p["role"] == "acc", -p["vol"]))
-    by_dim = sorted(parts, key=lambda p: (p["role"] == "acc", -max(p["dims"]), -p["vol"]))
-    by_area = sorted(parts, key=lambda p: (p["role"] == "acc", -sorted(p["dims"])[1] * sorted(p["dims"])[2]))
+    big = lambda p: -p["size"][0] * p["size"][1] * p["size"][2]
+    by_role = sorted(parts, key=lambda p: (ROLE_RANK.get(p["role"], 3), big(p)))
+    by_vol = sorted(parts, key=lambda p: (p["role"] == "acc", big(p)))
+    by_dim = sorted(parts, key=lambda p: (p["role"] == "acc", -max(p["size"]), big(p)))
+    by_area = sorted(parts, key=lambda p: (p["role"] == "acc", -sorted(p["size"])[1] * sorted(p["size"])[2]))
     out, seen = [], set()
     for od in (by_role, by_vol, by_dim, by_area):
         key = tuple(id(p) for p in od)
@@ -460,26 +586,65 @@ def perturb(order, rnd):
     return od
 
 
-def solve(parts, smax, budget=20.0, progress=None, seed=1):
-    """parts: [{"name","role","dims","vol","orients"}] (đơn vị ô). smax: tổng 3 chiều tối đa (ô).
-    Trả về (boxes, số phương án đã thử)."""
+def solve(parts, G, budget=20.0, progress=None, seed=1, coarse=None, top=6):
+    """parts: [{"name","role","size","vol","orients"}]. G: lưới mịn.
+    coarse = (parts_thô, G_thô): cùng thứ tự với parts, ô to hơn -> tìm nhanh hơn nhiều lần.
+    Tầng 1: thử thật nhiều thứ tự xếp trên lưới thô. Tầng 2: tính lại trên lưới mịn cho các
+    phương án tốt nhất (+ các thứ tự cơ bản), lấy kết quả tốt nhất. Trả về (boxes, số phương án)."""
     rnd = random.Random(seed)
     step = 1 if HAVE_NP else 2
     t0 = time.time()
-    best, best_order, tried = None, None, 0
-    orders = base_orders(parts)
+    search, Gs = (coarse if coarse else (parts, G))
+    idx = {id(p): n for n, p in enumerate(search)}
+    seen, pool = set(), []
+    tried = 0
+    orders = [(od, mt) for mt in ("vol", "fill") for od in base_orders(search)]
+    best_score, best_order, best_mt = None, None, "vol"
+    budget1 = budget * (0.75 if coarse else 1.0)
     while True:
         if tried < len(orders):
-            od, r = orders[tried], None
+            (od, mt), r_ = orders[tried], None
         else:
-            od, r = perturb(best_order, rnd), rnd
-        boxes = greedy_boxes(od, smax, r, step)
+            od, r_ = perturb(best_order, rnd), rnd
+            mt = best_mt if rnd.random() < 0.7 else rnd.choice(("vol", "fill"))
+        key = (tuple(idx[id(p)] for p in od), mt, r_ is None)
+        tried += 1
+        if key not in seen:
+            seen.add(key)
+            boxes = greedy_boxes(od, Gs, r_, step, metric=mt)
+            sco = solution_score(boxes)
+            pool.append((sco, key[0], mt))
+            if best_score is None or sco < best_score or (sco == best_score and rnd.random() < 0.3):
+                best_score, best_order, best_mt = sco, od, mt
+        if tried >= len(orders) and time.time() - t0 > budget1:
+            break
+        if progress and progress(tried, best_score, time.time() - t0):
+            break
+    pool.sort(key=lambda t: t[0])
+    if not coarse:
+        sco, order_i, mt = pool[0]
+        return greedy_boxes([parts[n] for n in order_i], G, None, step, metric=mt), tried
+    # --- tầng 2: lưới mịn
+    cands, ck = [], set()
+    for sco, order_i, mt in pool:
+        if (order_i, mt) not in ck:
+            ck.add((order_i, mt))
+            cands.append((order_i, mt))
+        if len(cands) >= top:
+            break
+    fidx = {id(p): n for n, p in enumerate(parts)}
+    for od, mt in [(od, mt) for mt in ("vol", "fill") for od in base_orders(parts)][:4]:
+        k2 = (tuple(fidx[id(p)] for p in od), mt)
+        if k2 not in ck:
+            ck.add(k2)
+            cands.append(k2)
+    best = None
+    for order_i, mt in cands:
+        boxes = greedy_boxes([parts[n] for n in order_i], G, None, step, metric=mt)
         tried += 1
         if best is None or solution_score(boxes) < solution_score(best):
-            best, best_order = boxes, od
-        if tried >= len(orders) and time.time() - t0 > budget:
-            break
-        if progress and progress(tried, best, time.time() - t0):
+            best = boxes
+        if progress and progress(tried, solution_score(best), time.time() - t0):
             break
     return best, tried
 
@@ -499,17 +664,6 @@ def soft_fit(size, f, r, soft, thin):
                 f[a] = f2
                 n[a] -= 1
     return f, n
-
-
-def runs(ks):
-    """{k...} -> [(k0, k1)...]"""
-    out = []
-    for k in sorted(ks):
-        if out and out[-1][1] == k:
-            out[-1] = (out[-1][0], k + 1)
-        else:
-            out.append((k, k + 1))
-    return out
 
 
 def jacobi_eig(m):
@@ -577,27 +731,63 @@ if IN_RHINO:
             print("Không lưu được thư viện loại đệm:", ex)
 
     # ---------------- lấy bộ phận từ vùng chọn ----------------
+    SOLID_TYPES = None
+
+    def is_solidish(i):
+        global SOLID_TYPES
+        OT = Rhino.DocObjects.ObjectType
+        if SOLID_TYPES is None:
+            SOLID_TYPES = [OT.Brep, OT.Surface, OT.Extrusion, OT.Mesh, OT.SubD, OT.InstanceReference]
+        ob = sc.doc.Objects.FindId(i)
+        return ob is not None and ob.ObjectType in SOLID_TYPES
+
+    def _common_prefix(names):
+        names = [n for n in names if n]
+        if not names:
+            return ""
+        pre = os.path.commonprefix(names)
+        if "_" in pre and len(names) > 1:
+            pre = pre[:pre.rfind("_")]
+        return pre.strip("_ -")
+
     def collect_parts(ids):
+        """Mỗi group = 1 bộ phận (group lồng nhau: lấy group lớn nhất nhưng không chứa cả vùng chọn).
+        Đối tượng không group: mỗi đối tượng là 1 bộ phận.
+        Bỏ qua đường cong, chữ, kích thước... (không có hình khối)."""
+        ids = [i for i in ids if is_solidish(i)]
+        if not ids:
+            return []
         idset = set(str(i) for i in ids)
         groups = {}
         for i in ids:
             for g in (rs.ObjectGroups(i) or []):
                 if g not in groups:
                     groups[g] = set(str(x) for x in (rs.ObjectsByGroup(g) or []))
-        parts, used = [], set()
+        mem_of, loose = {}, []
         for i in ids:
-            si = str(i)
-            if si in used:
-                continue
-            gs = [g for g in (rs.ObjectGroups(i) or []) if not idset.issubset(groups[g]) or len(ids) == 1]
+            gs = [g for g in (rs.ObjectGroups(i) or []) if not idset.issubset(groups[g]) or len(groups) == 1]
             if gs:
-                g = max(gs, key=lambda x: len(groups[x]))
-                mem = [x for x in ids if str(x) in groups[g] and str(x) not in used]
-                name = g
+                mem_of[str(i)] = sorted(gs, key=lambda x: (-len(groups[x]), x))[0]
             else:
-                mem, name = [i], (rs.ObjectName(i) or "Bộ phận %d" % (len(parts) + 1))
-            for x in mem:
-                used.add(str(x))
+                loose.append(i)
+        buckets = {}
+        for i in ids:
+            g = mem_of.get(str(i))
+            if g is not None:
+                buckets.setdefault(g, []).append(i)
+        # đối tượng không group: mỗi cái là 1 bộ phận riêng (muốn gộp thì group lại trong Rhino)
+        for i in loose:
+            buckets.setdefault("~" + str(i), []).append(i)
+
+        parts = []
+        for key, mem in buckets.items():
+            onames = [rs.ObjectName(x) or "" for x in mem]
+            layers = sorted(set(rs.ObjectLayer(x) for x in mem))
+            gname = "" if key.startswith("~") else key
+            generic = not gname or strip_vn(gname).replace(" ", "").startswith("group")
+            name = gname
+            if generic:
+                name = _common_prefix(onames) or layers[0].split("::")[-1]
             saved = {}
             for x in mem:
                 txt = rs.GetUserText(x, TAG)
@@ -607,10 +797,20 @@ if IN_RHINO:
                         break
                     except Exception:
                         pass
-            role = saved.get("role") or guess_role(name)
+            role = saved.get("role") or guess_role("" if generic else gname, " ".join(onames), " ".join(layers))
             parts.append({"name": name, "ids": mem, "role": role if role in ROLE_NAME else "other",
-                          "lib": saved.get("lib"), "c": saved.get("c"), "s": saved.get("s"),
+                          "lib": saved.get("lib"), "c": saved.get("c"), "s": saved.get("s"), "cmm": saved.get("cmm", 0.0),
                           "orient": saved.get("orient", 0)})
+        # tên trùng -> đánh số
+        cnt = {}
+        for p in parts:
+            cnt[p["name"]] = cnt.get(p["name"], 0) + 1
+        seen = {}
+        for p in sorted(parts, key=lambda p: (ROLE_RANK.get(p["role"], 3), p["name"])):
+            if cnt[p["name"]] > 1:
+                seen[p["name"]] = seen.get(p["name"], 0) + 1
+                p["name"] = "%s %d" % (p["name"], seen[p["name"]])
+        parts.sort(key=lambda p: (ROLE_RANK.get(p["role"], 3), p["name"]))
         return parts
 
     # ---------------- lưới (mesh) của bộ phận ----------------
@@ -694,7 +894,8 @@ if IN_RHINO:
         best = None
         for i, xf in enumerate(cands):
             bb = _bbox_after(mesh, xf)
-            v = bb.Diagonal.X * bb.Diagonal.Y * bb.Diagonal.Z
+            e = 1.0 * unit_k()                   # mặt phẳng (dày 0) vẫn so được
+            v = (bb.Diagonal.X + e) * (bb.Diagonal.Y + e) * (bb.Diagonal.Z + e)
             if i > 0 and best is not None and v > 0.97 * best[0]:
                 continue                           # lệch không đáng kể -> giữ theo World
             best = (v, xf, bb)
@@ -702,48 +903,15 @@ if IN_RHINO:
         xf = rg.Transform.Translation(-bb.Min.X, -bb.Min.Y, -bb.Min.Z) * xf
         return xf, (bb.Diagonal.X, bb.Diagonal.Y, bb.Diagonal.Z)
 
-    def voxelize(mesh, n, r, exact, label=""):
-        nx, ny, nz = n
-        if not exact:
-            return box_columns(nx, ny, nz)
-        cols = {}
-        I = rg.Intersect.Intersection
-        zlo, zhi = -r, (nz + 1) * r
-        tol = 1e-3 * r
-        for i in range(nx):
-            if i % 10 == 0:
-                Rhino.RhinoApp.SetCommandPrompt("Đang dựng voxel %s: %d%%" % (label, 100 * i // nx))
-                Rhino.RhinoApp.Wait()
-                if sc.escape_test(False):
-                    raise KeyboardInterrupt()
-            for j in range(ny):
-                occ = set()
-                for fx, fy in ((0.25, 0.25), (0.75, 0.25), (0.25, 0.75), (0.75, 0.75)):
-                    x, y = (i + fx) * r, (j + fy) * r
-                    res = I.MeshLine(mesh, rg.Line(x, y, zlo, x, y, zhi))
-                    if isinstance(res, tuple):
-                        res = res[0]
-                    if not res:
-                        continue
-                    zs = []
-                    for z in sorted(p.Z for p in res):
-                        if not zs or z - zs[-1] > tol:
-                            zs.append(z)
-                    if len(zs) % 2 == 0:
-                        ivs = [(zs[q], zs[q + 1]) for q in range(0, len(zs), 2)]
-                    else:
-                        ivs = [(zs[0], zs[-1])]
-                    for z0, z1 in ivs:
-                        if z1 - z0 < 0.02 * r:
-                            continue
-                        k0 = max(0, int(math.floor(z0 / r + 0.02)))
-                        k1 = min(nz, int(math.ceil(z1 / r - 0.02)))
-                        occ.update(range(k0, k1))
-                if occ:
-                    cols[(i, j)] = runs(occ)
-        if not cols:                                # lưới hở / lỗi -> coi như khối đặc
-            return box_columns(nx, ny, nz)
-        return cols
+    def mesh_points(mesh, h, label=""):
+        """Điểm bề mặt của lưới (hệ riêng, mm)."""
+        Rhino.RhinoApp.SetCommandPrompt("Đang đọc hình %s ..." % label)
+        Rhino.RhinoApp.Wait()
+        if sc.escape_test(False):
+            raise KeyboardInterrupt()
+        vf = list(mesh.Vertices.ToFloatArray())
+        fi = list(mesh.Faces.ToIntArray(True))
+        return surface_points(vf, fi, h)
 
     ORIENT_OPTS = ["Mọi hướng", "Đứng hoặc lật úp", "Giữ chiều đứng"]
 
@@ -757,24 +925,38 @@ if IN_RHINO:
         soft = part["role"] in CUSHIONS
         thin = min(range(3), key=lambda a: size[a])
         c = min(max(part.get("c") or 0.0, 0.0), MAX_C) / 100.0
+        if (part.get("cmm") or 0.0) > 0:            # nén theo mm (vd. khung + đệm ngồi may liền)
+            c = min(part["cmm"] / max(size_mm[thin], 1e-6), MAX_C / 100.0)
         s = min(max(part.get("s") or 0.0, 0.0), MAX_C) / 100.0
         f = [(1.0 - c) if a == thin else (1.0 - s) for a in range(3)]
         r = o["res"]
-        f, n = soft_fit(size_mm, f, r, soft, thin)
+        f, _ = soft_fit(size_mm, f, r, soft, thin)
         S = rg.Transform.Scale(rg.Plane.WorldXY, f[0], f[1], f[2])
         m2 = mesh.DuplicateMesh()
         m2.Transform(rg.Transform.Scale(rg.Point3d.Origin, 1.0 / k) * S * A)   # hệ riêng, mm
-        cols = voxelize(m2, n, r, o["exact"], part["name"])
-        allowed = [range(24), FLAT_OR_UP, UPRIGHT][part.get("orient", 0) or 0]
-        part.update({"xf_local": S * A, "dims": tuple(n), "vol": columns_volume(cols),
-                     "orients": make_orients(cols, tuple(n), list(allowed)),
-                     "size_mm": size_mm, "f": f, "thin": thin})
+        size_c = [size_mm[a] * f[a] for a in range(3)]                         # kích thước sau nén
+        allowed = list([range(24), FLAT_OR_UP, UPRIGHT][part.get("orient", 0) or 0])
+        G, Gc = grids(o)
+        P = mesh_points(m2, min(G["r"] / 3.0, 2.0 * G["zu"]), part["name"]) if o["exact"] else None
+        ors = make_orients(P, size_c, G["r"], G["zu"], allowed, o["exact"])
+        part.update({"xf_local": S * A, "size": size_c, "vol": part_volume(ors[0], G["r"], G["zu"]),
+                     "orients": ors, "size_mm": size_mm, "f": f, "thin": thin, "coarse": None})
+        if Gc:                                       # lưới thô để tìm phương án nhanh
+            oc = make_orients(P, size_c, Gc["r"], Gc["zu"], allowed, o["exact"])
+            part["coarse"] = {"name": part["name"], "role": part["role"], "size": size_c,
+                              "vol": part_volume(oc[0], Gc["r"], Gc["zu"]), "orients": oc}
+
+    def grids(o):
+        lim = goods_limit(o)
+        G = make_grid(o["res"], lim)
+        rc = coarse_res(o["res"])
+        return G, (make_grid(rc, lim) if rc else None)
 
     # ---------------- đặt bản sao vào chỗ ----------------
-    def place_xform(q, r_m, origin):
+    def place_xform(q, G, k, origin):
+        """Biến đổi đưa bộ phận (model gốc) tới chỗ đã xếp – khớp với make_orients."""
         part, o = q["part"], q["o"]
         perm, sg = ROTS[o.rot]
-        n = part["dims"]
         cols = []
         for b in range(3):
             v = [0.0, 0.0, 0.0]
@@ -782,9 +964,11 @@ if IN_RHINO:
                 if perm[a] == b:
                     v[a] = float(sg[a])
             cols.append(rg.Vector3d(v[0], v[1], v[2]))
-        T = [n[perm[a]] * r_m if sg[a] < 0 else 0.0 for a in range(3)]
+        sz = part["size"]
+        T = [sz[perm[a]] * k if sg[a] < 0 else 0.0 for a in range(3)]
         rot = rg.Transform.PlaneToPlane(rg.Plane.WorldXY, rg.Plane(rg.Point3d(T[0], T[1], T[2]), cols[0], cols[1]))
-        mv = rg.Transform.Translation(origin.X + q["x"] * r_m, origin.Y + q["y"] * r_m, origin.Z + q["z"] * r_m)
+        mv = rg.Transform.Translation(origin.X + q["x"] * G["r"] * k, origin.Y + q["y"] * G["r"] * k,
+                                      origin.Z + q["z"] * G["zu"] * k)
         return mv * rot * part["xf_local"]
 
     def copy_part(part, xf, box_no):
@@ -970,7 +1154,7 @@ if IN_RHINO:
 
         rows, ctl = [], []
         rows.append(_row(_label("Bộ phận (group)", True, 150), _label("Loại", True, 125),
-                         _label("Loại đệm (% nén dày)", True, 225), _label("Nén dày %", True, 64),
+                         _label("Loại đệm (% nén dày)", True, 225), _label("Nén dày %", True, 64), _label("hoặc mm", True, 64),
                          _label("Bóp ngang %", True, 70), _label("Hướng đặt", True, 130)))
         for p in parts:
             soft = p["role"] in CUSHIONS
@@ -981,9 +1165,11 @@ if IN_RHINO:
             dd_r = _dropdown([ROLE_NAME[k_] for k_ in ROLE_KEYS], ROLE_KEYS.index(p["role"]), 125)
             dd_l = _dropdown(lib_names(), li, 225)
             st_c = _stepper(c, 0, MAX_C, 1, 1, 64)
+            st_mm = _stepper(p.get("cmm") or 0.0, 0, 300, 0, 1, 64)
+            st_mm.ToolTip = "Nén dày theo mm (0 = dùng %). Dùng cho bộ phận chỉ 1 phần nén được, vd. khung + đệm ngồi may liền."
             st_s = _stepper(s_, 0, 15, 1, 1, 70)
             dd_o = _dropdown(ORIENT_OPTS, p.get("orient", 0) or 0, 130)
-            row_c = {"p": p, "r": dd_r, "l": dd_l, "c": st_c, "s": st_s, "o": dd_o}
+            row_c = {"p": p, "r": dd_r, "l": dd_l, "c": st_c, "mm": st_mm, "s": st_s, "o": dd_o}
 
             def on_role(sender, e, rc=row_c):
                 role = ROLE_KEYS[max(0, rc["r"].SelectedIndex)]
@@ -997,7 +1183,7 @@ if IN_RHINO:
             dd_r.SelectedIndexChanged += on_role
             dd_l.SelectedIndexChanged += on_lib
             ctl.append(row_c)
-            rows.append(_row(lb, dd_r, dd_l, st_c, st_s, dd_o))
+            rows.append(_row(lb, dd_r, dd_l, st_c, st_mm, st_s, dd_o))
 
         sc_parts = forms.Scrollable()
         sc_parts.ExpandContentHeight = False
@@ -1052,7 +1238,7 @@ if IN_RHINO:
                 p = rc["p"]
                 p["role"] = ROLE_KEYS[max(0, rc["r"].SelectedIndex)]
                 p["lib"] = rc["l"].SelectedIndex
-                p["c"], p["s"] = rc["c"].Value, rc["s"].Value
+                p["c"], p["s"], p["cmm"] = rc["c"].Value, rc["s"].Value, rc["mm"].Value
                 p["orient"] = max(0, rc["o"].SelectedIndex)
             o.update({"limit": st_lim.Value, "t": st_t.Value, "cs": st_cs.Value, "ct": st_ct.Value,
                       "res": RES_CHOICES[max(0, dd_res.SelectedIndex)], "budget": st_bud.Value,
@@ -1142,17 +1328,24 @@ if IN_RHINO:
         store["opts"] = {kk: o[kk] for kk in DEFAULTS}
         save_store(store)
         for p in parts:                               # nhớ thiết lập trên đối tượng cho lần sau
-            txt = json.dumps({"role": p["role"], "lib": p["lib"], "c": p["c"], "s": p["s"], "orient": p["orient"]})
+            txt = json.dumps({"role": p["role"], "lib": p["lib"], "c": p["c"], "s": p["s"], "cmm": p["cmm"],
+                              "orient": p["orient"]})
             for i in p["ids"]:
                 rs.SetUserText(i, TAG, txt)
 
-        r = o["res"]
-        smax = int(math.floor(goods_limit(o) / r + 1e-9))
         bb = rs.BoundingBox([i for p in parts for i in p["ids"]])
         try:
             for n, p in enumerate(parts, 1):
                 Rhino.RhinoApp.SetCommandPrompt("Chuẩn bị bộ phận %d/%d: %s" % (n, len(parts), p["name"]))
-                prepare(p, o, k)
+                try:
+                    prepare(p, o, k)
+                except ValueError as ex:
+                    print("Bỏ qua:", ex)
+                    p["skip"] = True
+            parts = [p for p in parts if not p.get("skip")]
+            if not parts:
+                print("Không có bộ phận nào để xếp.")
+                return
         except KeyboardInterrupt:
             print("Đã dừng.")
             return
@@ -1163,15 +1356,16 @@ if IN_RHINO:
         def progress(tried, best, el):
             if tried % 2 == 0:
                 Rhino.RhinoApp.SetCommandPrompt("Đang thử phương án %d (%.0f/%.0f s) – tốt nhất: %d thùng. Esc để dừng"
-                                                % (tried, el, o["budget"], len(best)))
+                                                % (tried, el, o["budget"], best[1]))
                 Rhino.RhinoApp.Wait()
             return sc.escape_test(False)
 
-        boxes, tried = solve(parts, smax, o["budget"], progress)
+        G, Gc = grids(o)
+        coarse = ([p["coarse"] for p in parts], Gc) if Gc else None
+        boxes, tried = solve(parts, G, o["budget"], progress, coarse=coarse)
         Rhino.RhinoApp.SetCommandPrompt("Command")
 
         # ----- đặt kết quả
-        r_m = r * k
         gap = 1500.0 * k
         x0 = bb[1].X + gap
         layer_note = ensure_layer("Xep sofa::Ghi chu", System.Drawing.Color.Black)
@@ -1183,7 +1377,7 @@ if IN_RHINO:
                 origin = rg.Point3d(x0, bb[0].Y, bb[0].Z)
                 ids_b = []
                 for q in b["placed"]:
-                    ids_b += copy_part(q["part"], place_xform(q, r_m, origin), bno)
+                    ids_b += copy_part(q["part"], place_xform(q, G, k, origin), bno)
                 if not ids_b:
                     continue
                 grp = new_group("XEP SOFA - Thung %d" % bno)
@@ -1201,7 +1395,7 @@ if IN_RHINO:
                     d = [p["size_mm"][a] * p["f"][a] for a in range(3)]
                     od = rot_dims(d, q["o"].rot)
                     note = "   - %-22s %-16s %4d x %4d x %4d" % (p["name"][:22], ROLE_NAME[p["role"]], od[0], od[1], od[2])
-                    if p["role"] in CUSHIONS:
+                    if p["f"][p["thin"]] < 0.999:
                         th = p["thin"]
                         note += "   nén dày %d→%d (%.0f%%)" % (round(p["size_mm"][th]), round(d[th]),
                                                               100 * (1 - p["f"][th]))
