@@ -854,6 +854,38 @@ def soft_fit(size, f, r, soft, thin):
     return f, n
 
 
+def _rot(axis, ang):
+    c, s_ = math.cos(ang), math.sin(ang)
+    if axis == 0:
+        return [[1, 0, 0], [0, c, -s_], [0, s_, c]]
+    if axis == 1:
+        return [[c, 0, s_], [0, 1, 0], [-s_, 0, c]]
+    return [[c, -s_, 0], [s_, c, 0], [0, 0, 1]]
+
+
+def _mul(a, b):
+    return [[sum(a[i][k] * b[k][j] for k in range(3)) for j in range(3)] for i in range(3)]
+
+
+def refine_rotation(R0, vol, start_deg=6.0, min_deg=0.1):
+    """Xoay dần quanh 3 trục để hộp bao nhỏ nhất. R0: ma trận 3x3 ban đầu; vol(R) -> thể tích hộp bao.
+    Trả về (R, thể tích)."""
+    R, v = [list(r) for r in R0], vol(R0)
+    st = math.radians(start_deg)
+    while st >= math.radians(min_deg):
+        better = False
+        for ax in range(3):
+            for sg in (1, -1):
+                R2 = _mul(_rot(ax, sg * st), R)
+                v2 = vol(R2)
+                if v2 < v * (1 - 1e-6):
+                    R, v, better = R2, v2, True
+                    break
+        if not better:
+            st /= 2.0
+    return R, v
+
+
 def jacobi_eig(m):
     """Vector riêng của ma trận đối xứng 3x3 (cột của V)."""
     a = [row[:] for row in m]
@@ -1079,14 +1111,31 @@ if IN_RHINO:
             cands.append(rg.Transform.PlaneToPlane(pl, rg.Plane.WorldXY))
         except Exception:
             pass
-        best = None
-        for i, xf in enumerate(cands):
-            bb = _bbox_after(mesh, xf)
-            e = 1.0 * unit_k()                   # mặt phẳng (dày 0) vẫn so được
-            v = (bb.Diagonal.X + e) * (bb.Diagonal.Y + e) * (bb.Diagonal.Z + e)
-            if i > 0 and best is not None and v > 0.97 * best[0]:
-                continue                           # lệch không đáng kể -> giữ theo World
-            best = (v, xf, bb)
+        # chỉnh tinh: xoay từng chút quanh 3 trục cho hộp bao nhỏ nhất
+        # (trục chính PCA bị lệch khi lưới dày chỗ này thưa chỗ kia -> bộ phận bị đặt chéo)
+        step = max(1, mesh.Vertices.Count // 6000)
+        cloud = rg.PointCloud([rg.Point3d(mesh.Vertices[i]) for i in range(0, mesh.Vertices.Count, step)])
+        cen = cloud.GetBoundingBox(True).Center
+        e = 1.0 * unit_k()                       # mặt phẳng (dày 0) vẫn so được
+
+        def to_xf(R):                            # hàng của R = trục mới (giữ tâm đứng yên)
+            pl0 = rg.Plane(cen, rg.Vector3d(R[0][0], R[0][1], R[0][2]), rg.Vector3d(R[1][0], R[1][1], R[1][2]))
+            return rg.Transform.PlaneToPlane(pl0, rg.Plane(cen, rg.Vector3d.XAxis, rg.Vector3d.YAxis))
+
+        def vol(R):
+            bb_ = cloud.GetBoundingBox(to_xf(R))
+            return (bb_.Diagonal.X + e) * (bb_.Diagonal.Y + e) * (bb_.Diagonal.Z + e)
+        starts = [[[1.0, 0, 0], [0, 1.0, 0], [0, 0, 1.0]]]
+        if len(cands) > 1:
+            m = cands[1]
+            starts.append([[m[i, j] for j in range(3)] for i in range(3)])
+        v_world = vol(starts[0])
+        best_r = min((refine_rotation(R0, vol) for R0 in starts), key=lambda t: t[1])
+        if best_r[1] < 0.97 * v_world:           # lệch không đáng kể -> giữ theo World
+            xf = to_xf(best_r[0])
+        else:
+            xf = rg.Transform.Identity
+        best = (None, xf, _bbox_after(mesh, xf))
         _, xf, bb = best
         xf = rg.Transform.Translation(-bb.Min.X, -bb.Min.Y, -bb.Min.Z) * xf
         return xf, (bb.Diagonal.X, bb.Diagonal.Y, bb.Diagonal.Z)
