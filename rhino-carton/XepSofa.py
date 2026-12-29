@@ -82,7 +82,7 @@ MAX_C = 40.0                 # chặn % nén tối đa (không hút chân không
 
 DEFAULTS = {
     "limit": 2600.0, "t": 7.0, "cs": 5.0, "ct": 5.0,
-    "res": 25.0, "budget": 20.0, "exact": True, "auto_carton": True,
+    "res": 20.0, "budget": 20.0, "exact": True, "auto_carton": True, "rigid_below": True,
 }
 RES_CHOICES = [15.0, 20.0, 25.0, 30.0, 40.0]
 NEG = -(10 ** 6)
@@ -312,8 +312,9 @@ def new_height(L, W):
     return [[0] * W for _ in range(L)]
 
 
-def best_place(H, o, hcap, cur_h, step=1):
+def best_place(H, o, hcap, cur_h, step=1, S=None):
     """Vị trí tốt nhất cho hướng o. Trả về (key, x, y, dz) hoặc None.
+    S (tuỳ chọn): bản đồ cột đang là mặt đệm – bộ phận cứng không được đặt đè lên.
     key = (chiều cao thùng sau khi đặt, thể tích bị chiếm thêm dưới bản đồ, đỉnh bộ phận, x, y)."""
     nx, ny, nz = o.dims
     L, W = (H.shape if HAVE_NP else (len(H), len(H[0])))
@@ -324,6 +325,9 @@ def best_place(H, o, hcap, cur_h, step=1):
         dz = (win + o.nb).max(axis=(2, 3))
         topz = dz + nz
         ok = topz <= hcap
+        if S is not None:
+            ws = sliding_window_view(S, (nx, ny))
+            ok &= ~((ws > 0) & (o.topm > NEG // 2)).any(axis=(2, 3))
         if not ok.any():
             return None
         newh = np.maximum(topz, cur_h)
@@ -354,6 +358,9 @@ def best_place(H, o, hcap, cur_h, step=1):
             tz = d + nz
             if tz > hcap:
                 continue
+            if S is not None and any(S[x + i][y + j] and tm[i][j] > NEG // 2
+                                     for i in range(nx) for j in range(ny)):
+                continue
             nh = max(tz, cur_h)
             if best is not None and nh > best[0][0]:
                 continue
@@ -370,10 +377,13 @@ def best_place(H, o, hcap, cur_h, step=1):
     return best
 
 
-def do_place(H, o, x, y, dz):
+def do_place(H, o, x, y, dz, S=None, soft=0):
     nx, ny, _ = o.dims
     if HAVE_NP:
         sub = H[x:x + nx, y:y + ny]
+        if S is not None:
+            s_ = S[x:x + nx, y:y + ny]
+            s_[(dz + o.topm) >= sub] = soft
         np.maximum(sub, dz + o.topm, out=sub)
         return
     for i in range(nx):
@@ -382,6 +392,8 @@ def do_place(H, o, x, y, dz):
             t = dz + tm[j]
             if t > row[y + j]:
                 row[y + j] = t
+                if S is not None:
+                    S[x + i][y + j] = soft
 
 
 # =====================================================================
@@ -391,18 +403,19 @@ def do_place(H, o, x, y, dz):
 def pack_box(parts, L, W, hcap, step=1):
     """L, W: ô; hcap: đơn vị zu. Trả về (placed, left, (ô X dùng, ô Y dùng, cao zu))."""
     H = new_height(L, W)
+    S = new_height(L, W)                        # 1 = cột này đang là mặt trên của đệm
     cur_h, placed, left = 0, [], []
     for p in parts:
         best = None
         for o in p["orients"]:
-            r_ = best_place(H, o, hcap, cur_h, step)
+            r_ = best_place(H, o, hcap, cur_h, step, S if p.get("rigid") else None)
             if r_ is not None and (best is None or r_[0] < best[0]):
                 best = (r_[0], o, r_[1], r_[2], r_[3])
         if best is None:
             left.append(p)
             continue
         _, o, x, y, dz = best
-        do_place(H, o, x, y, dz)
+        do_place(H, o, x, y, dz, S, 1 if p.get("soft") else 0)
         cur_h = max(cur_h, dz + o.dims[2])
         placed.append({"part": p, "o": o, "x": x, "y": y, "z": dz})
     if not placed:
@@ -1177,12 +1190,15 @@ if IN_RHINO:
         P = mesh_points(m2, min(G["r"] / 3.0, 2.0 * G["zu"]), part["name"]) if o["exact"] else None
         ors = make_orients(P, size_c, G["r"], G["zu"], allowed, o["exact"])
         part["pc"] = thin_points(P, 4.0 if HAVE_NP else 8.0) if P is not None else None
+        flags = {"soft": soft, "rigid": bool(o.get("rigid_below")) and not soft and part["role"] != "acc"}
         part.update({"xf_local": S * A, "size": size_c, "vol": part_volume(ors[0], G["r"], G["zu"]),
                      "orients": ors, "size_mm": size_mm, "f": f, "thin": thin, "coarse": None})
+        part.update(flags)
         if Gc:                                       # lưới thô để tìm phương án nhanh
             oc = make_orients(P, size_c, Gc["r"], Gc["zu"], allowed, o["exact"])
             part["coarse"] = {"name": part["name"], "role": part["role"], "size": size_c,
                               "vol": part_volume(oc[0], Gc["r"], Gc["zu"]), "orients": oc}
+            part["coarse"].update(flags)
 
     def grids(o):
         lim = goods_limit(o)
@@ -1441,6 +1457,7 @@ if IN_RHINO:
         dd_res = _dropdown(["%g mm" % v for v in RES_CHOICES], res_i, 110)
         st_bud = _stepper(o["budget"], 3, 600, 0, 5)
         cb_ex = _check("Nhét vào chỗ lõm (xét hình thật của bộ phận – chậm hơn)", o["exact"])
+        cb_rig = _check("Đồ cứng (khung, tay ghế) không đè lên đệm", o["rigid_below"])
         cb_auto = _check("Tự chạy TaoThungCarton cho từng thùng sau khi xếp", o["auto_carton"])
         lb_np = _label("" if HAVE_NP else "Chưa có numpy: script vẫn chạy nhưng chậm. Thêm dòng  # r: numpy  "
                        "vào đầu file (cần mạng lần đầu) để chạy nhanh hơn nhiều.", width=620)
@@ -1480,7 +1497,8 @@ if IN_RHINO:
                 p["orient"] = max(0, rc["o"].SelectedIndex)
             o.update({"limit": st_lim.Value, "t": st_t.Value, "cs": st_cs.Value, "ct": st_ct.Value,
                       "res": RES_CHOICES[max(0, dd_res.SelectedIndex)], "budget": st_bud.Value,
-                      "exact": bool(cb_ex.Checked), "auto_carton": bool(cb_auto.Checked)})
+                      "exact": bool(cb_ex.Checked), "auto_carton": bool(cb_auto.Checked),
+                      "rigid_below": bool(cb_rig.Checked)})
             ok[0] = True
             dlg.Close()
         bt_ok.Click += on_ok
@@ -1496,7 +1514,7 @@ if IN_RHINO:
             _group("Tính toán", _col([
                 _row("Cỡ ô voxel:", dd_res, _label("(nhỏ = sát hơn nhưng chậm hơn)")),
                 _row("Thời gian thử tối đa (giây):", st_bud),
-                cb_ex, cb_auto, lb_np])),
+                cb_ex, cb_rig, cb_auto, lb_np])),
             _row(bt_ok, bt_no),
         ], pad=10, stretch=True)
         scroll = forms.Scrollable()
