@@ -1549,6 +1549,23 @@ if IN_RHINO:
         spec.loader.exec_module(mod)
         return mod
 
+    def sync_from_carton(o):
+        """Lấy bìa / khe hở / giới hạn đang dùng trong TaoThungCarton (cùng phiên Rhino) để 2 script khớp nhau."""
+        last = sc.sticky.get("TaoThungCarton_last") or {}
+        for kk in ("t", "cs", "ct", "limit"):
+            if isinstance(last.get(kk), (int, float)):
+                o[kk] = float(last[kk])
+
+    def sync_to_carton(o, preset=False):
+        """Ghi bìa / khe hở / giới hạn sang TaoThungCarton: chạy TaoThungCarton sau đó (tự động hay bằng tay)
+        sẽ tính phủ bì đúng như XepSofa đã tính."""
+        last = dict(sc.sticky.get("TaoThungCarton_last") or {})
+        last.update({"t": o["t"], "cs": o["cs"], "ct": o["ct"], "limit": o["limit"]})
+        last["board"] = {3.0: "3 lớp", 7.0: "5 lớp", 10.0: "7 lớp"}.get(o["t"], "Tuỳ chỉnh")
+        if preset:
+            last.update({"category": "Sofa tháo rời", "kind": "A1", "use_inserts": False})
+        sc.sticky["TaoThungCarton_last"] = last
+
     def run_carton(box_ids, o, store):
         try:
             mod = carton_module(store)
@@ -1557,11 +1574,7 @@ if IN_RHINO:
             return
         if mod is None:
             return
-        last = dict(sc.sticky.get("TaoThungCarton_last") or {})
-        last.update({"category": "Sofa tháo rời", "kind": "A1", "t": o["t"], "cs": o["cs"], "ct": o["ct"],
-                     "use_inserts": False, "limit": o["limit"]})
-        last["board"] = {3.0: "3 lớp", 7.0: "5 lớp", 10.0: "7 lớp"}.get(o["t"], "Tuỳ chỉnh")
-        sc.sticky["TaoThungCarton_last"] = last
+        sync_to_carton(o, preset=True)
         for n, ids in enumerate(box_ids, 1):
             print("Tạo thùng cho khối hàng %d / %d ..." % (n, len(box_ids)))
             mod.create(ids)
@@ -1579,8 +1592,10 @@ if IN_RHINO:
         store = load_store()
         o = dict(DEFAULTS)
         o.update({kk: v for kk, v in (store.get("opts") or {}).items() if kk in DEFAULTS})
+        sync_from_carton(o)
         if not show_dialog(parts, o, store):
             return
+        sync_to_carton(o)
         store["opts"] = {kk: o[kk] for kk in DEFAULTS}
         save_store(store)
         for p in parts:                               # nhớ thiết lập trên đối tượng cho lần sau
@@ -1649,9 +1664,10 @@ if IN_RHINO:
                 gw, gd, gh = (pb[6].X - pb[0].X) / k, (pb[6].Y - pb[0].Y) / k, (pb[6].Z - pb[0].Z) / k
                 outer = gw + gd + gh + 4 * o["cs"] + 2 * o["ct"] + 8 * o["t"]
                 ok_ = outer <= o["limit"] + 0.5
-                head = "THÙNG %d: hàng %d x %d x %d mm – phủ bì A1 ≈ tổng %d %s" % (
+                head = "THÙNG %d: hàng %d x %d x %d mm – phủ bì A1 ≈ tổng %d %s  (bìa %g, khe %g/%g)" % (
                     bno, round(gw), round(gd), round(gh), round(outer),
-                    "≤ %d ✓" % o["limit"] if ok_ else "> %d ✗ (bộ phận quá khổ)" % o["limit"])
+                    "≤ %d ✓" % o["limit"] if ok_ else "> %d ✗ (bộ phận quá khổ)" % o["limit"],
+                    o["t"], o["cs"], o["ct"])
                 lines.append(head)
                 for q in b["placed"]:
                     p = q["part"]
