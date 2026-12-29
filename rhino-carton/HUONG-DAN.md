@@ -128,6 +128,8 @@ Dùng **trước** `TaoThungCarton.py`: tìm cách xếp các bộ phận sofa t
 - Bộ phận tự nó đã vượt giới hạn (vd. khung dài) được 1 thùng riêng ôm sát, vẫn nhét đồ khác vào lòng nó; kết quả ghi ✗.
 - Không có dung sai giữa các bộ phận (xếp sát nhau); sai số chỉ do làm tròn mặt bằng theo ô – ô nhỏ hơn thì sát hơn nhưng chậm hơn.
 - Bằng điểm nhau thì ưu tiên thùng thấp (hàng nằm, vững hơn).
+- **Thu nhỏ thùng**: tìm xong, script thử rút ngắn / thu hẹp từng thùng từng ô một (thùng được cao thêm trong giới hạn) để đồ nhỏ như gối tay, chân sofa phải nhét vào chỗ lõm thay vì nằm thêm ở đầu thùng. Giữ phương án có thể tích nhỏ nhất.
+- Đệm có mặt phồng (crown) xếp chồng nhau thì chạm nhau ở giữa, mép vẫn hở trên hình – không tốn chiều cao thùng; khi ép thật, mặt phồng xẹp xuống.
 - **Ép sát**: xếp theo ô xong, script đẩy từng bộ phận xuống đáy rồi trượt về góc theo **điểm bề mặt thật** (ô 8 mm), tới khi chạm bộ phận khác hoặc vách. Các khe do làm tròn ô (tới 20 mm) được khử; bộ phận nằm sát nhau như khi đóng thật.
 - Bộ phận đệm trong kết quả là **bản sao đã scale** theo mức nén (chỉ chiều dày, và chiều ngang nếu có *Bóp ngang*). Model gốc không bị đổi.
 

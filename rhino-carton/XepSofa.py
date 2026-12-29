@@ -777,6 +777,66 @@ def solve(parts, G, budget=20.0, progress=None, seed=1, coarse=None, top=6):
     return best, tried
 
 
+def shrink_box(box, G, deadline, step=1):
+    """Thử thu nhỏ đáy thùng từng ô (bộ phận nhỏ phải tìm chỗ trống khác, vd. gối nhét vào chỗ lõm
+    của tay ghế), thùng được cao thêm trong giới hạn. Giữ phương án có thể tích thật nhỏ nhất."""
+    if box.get("over") or len(box["placed"]) < 2:
+        return box
+    r, zu, smax = G["r"], G["zu"], G["smax"]
+    parts = [q["part"] for q in box["placed"]]
+    big = lambda p: -p["size"][0] * p["size"][1] * p["size"][2]
+    orders = [parts,
+              sorted(parts, key=lambda p: (p["role"] == "acc", big(p))),
+              sorted(parts, key=lambda p: (p["role"] == "acc", -sorted(p["size"])[1] * sorted(p["size"])[2]))]
+    vol = lambda e: e[0] * e[1] * e[2]
+    best = (vol(box["mm"]), box)
+
+    def attempt(L, W):
+        if L < 1 or W < 1:
+            return None
+        hcap = int(math.floor((smax - L * r - W * r) / zu + 1e-9)) + int(2 * r / zu)
+        found = None
+        for od in orders:
+            if time.time() > deadline:
+                break
+            placed, left, used = pack_box(od, L, W, hcap, step)
+            if left or not placed:
+                continue
+            ext = real_extents(placed, G)
+            if sum(ext) > smax + 1e-6:
+                continue
+            if found is None or vol(ext) < vol(found["mm"]):
+                found = {"placed": placed, "dims": used, "mm": ext, "over": False}
+        return found
+    for _ in range(3):
+        improved = False
+        for ax in (0, 1):
+            fails = 0
+            while fails < 4 and time.time() < deadline:
+                cur = best[1]["dims"]
+                tl = (cur[0] - 1 - fails, cur[1]) if ax == 0 else (cur[0], cur[1] - 1 - fails)
+                nb = attempt(*tl)
+                if nb is not None and vol(nb["mm"]) < best[0] * 0.999:
+                    best = (vol(nb["mm"]), nb)
+                    improved, fails = True, 0
+                else:
+                    fails += 1
+        if not improved:
+            break
+    return best[1]
+
+
+def improve_boxes(boxes, G, budget=8.0, step=1):
+    """Sau khi tìm xong: thu nhỏ từng thùng (rút ngắn / hẹp lại nếu đồ nhỏ nhét được chỗ khác)."""
+    t_end = time.time() + budget
+    out = []
+    for n, b in enumerate(boxes):
+        left_n = len(boxes) - n
+        dl = time.time() + max(0.5, (t_end - time.time()) / max(1, left_n))
+        out.append(shrink_box(b, G, dl, step))
+    return out
+
+
 def soft_fit(size, f, r, soft, thin):
     """Kích thước sau nén -> số ô. Đệm (soft): nếu chỉ thừa chút ít so với ô dưới thì bóp thêm cho vừa
     (tối đa 35% cạnh ô và tổng nén không quá MAX_C). Trả về (f mới, số ô)."""
@@ -1492,6 +1552,9 @@ if IN_RHINO:
         G, Gc = grids(o)
         coarse = ([p["coarse"] for p in parts], Gc) if Gc else None
         boxes, tried = solve(parts, G, o["budget"], progress, coarse=coarse)
+        Rhino.RhinoApp.SetCommandPrompt("Đang thu nhỏ thùng ...")
+        Rhino.RhinoApp.Wait()
+        boxes = improve_boxes(boxes, G, max(3.0, 0.4 * o["budget"]), 1 if HAVE_NP else 2)
         Rhino.RhinoApp.SetCommandPrompt("Đang ép sát các bộ phận ...")
         Rhino.RhinoApp.Wait()
         for b in boxes:                               # xếp theo ô xong thì đẩy sát theo hình thật
