@@ -425,6 +425,134 @@ def real_extents(placed, G):
             max(q["z"] * G["zu"] + q["o"].real[2] for q in placed))
 
 
+# =====================================================================
+#  ÉP SÁT SAU KHI XẾP (theo điểm bề mặt thật, không theo ô)
+#  Xếp theo ô làm hở tới 1 ô giữa các bộ phận -> đẩy từng bộ phận xuống / về góc tới khi chạm.
+# =====================================================================
+def thin_points(P, h=4.0):
+    """Giữ 1 điểm cho mỗi ô h mm (đủ dày để không lọt, đỡ chậm)."""
+    if P is None or len(P) == 0:
+        return P
+    if HAVE_NP:
+        P = np.asarray(P, dtype=float)
+        _, keep = np.unique(np.floor(P / h).astype(np.int64), axis=0, return_index=True)
+        return P[keep]
+    seen, out = set(), []
+    for p_ in P:
+        key = (int(p_[0] // h), int(p_[1] // h), int(p_[2] // h))
+        if key not in seen:
+            seen.add(key)
+            out.append(tuple(p_))
+    return out
+
+
+def orient_points(P, size, rot):
+    """Điểm của bộ phận theo hướng rot (cùng phép quay với make_orients)."""
+    perm, sg = ROTS[rot]
+    sh = [size[perm[a]] if sg[a] < 0 else 0.0 for a in range(3)]
+    if HAVE_NP:
+        return P[:, list(perm)] * np.array(sg, dtype=float) + np.array(sh)
+    return [tuple(p_[perm[a]] * sg[a] + sh[a] for a in range(3)) for p_ in P]
+
+
+def _gap(A, O, ax, f, eps=0.5):
+    """Bộ phận A (điểm thật) lùi theo trục ax được bao xa trước khi chạm O hoặc vách 0."""
+    u, v = [a for a in range(3) if a != ax]
+    if HAVE_NP:
+        wall = float(A[:, ax].min())
+        if O is None or len(O) == 0:
+            return wall
+        ka = np.floor(A[:, u] / f).astype(np.int64) * 1000003 + np.floor(A[:, v] / f).astype(np.int64)
+        keys, inv = np.unique(ka, return_inverse=True)
+        amin = np.full(len(keys), np.inf)
+        np.minimum.at(amin, inv, A[:, ax])
+        ko = np.floor(O[:, u] / f).astype(np.int64) * 1000003 + np.floor(O[:, v] / f).astype(np.int64)
+        pos = np.searchsorted(keys, ko)
+        pos = np.clip(pos, 0, len(keys) - 1)
+        hit = keys[pos] == ko
+        if not hit.any():
+            return wall
+        pos, ov = pos[hit], O[hit, ax]
+        below = ov <= amin[pos] + eps
+        if not below.any():
+            return wall
+        omax = np.full(len(keys), -np.inf)
+        np.maximum.at(omax, pos[below], ov[below])
+        return min(wall, float((amin - omax).min()))
+    amin = {}
+    for p_ in A:
+        kk = (int(p_[u] // f), int(p_[v] // f))
+        if kk not in amin or p_[ax] < amin[kk]:
+            amin[kk] = p_[ax]
+    wall = min(amin.values())
+    best = wall
+    for p_ in O or ():
+        kk = (int(p_[u] // f), int(p_[v] // f))
+        m = amin.get(kk)
+        if m is not None and p_[ax] <= m + eps and m - p_[ax] < best:
+            best = m - p_[ax]
+    return best
+
+
+def compact_box(placed, G, f=8.0, rounds=3):
+    """Đẩy sát các bộ phận đã xếp (xuống đáy, về góc X, Y) theo điểm bề mặt thật.
+    Ghi q["mm"] = vị trí góc (mm). Trả về kích thước thật của khối hàng (mm)."""
+    pts = []
+    for q in placed:
+        q["mm"] = [q["x"] * G["r"], q["y"] * G["r"], q["z"] * G["zu"]]
+        P = q["part"].get("pc")
+        pts.append(orient_points(P, q["part"]["size"], q["o"].rot) if P is not None and len(P) else None)
+    if any(P is None for P in pts):
+        return real_extents(placed, G)
+
+    def moved(i):
+        d = placed[i]["mm"]
+        if HAVE_NP:
+            return pts[i] + np.array(d)
+        return [(p_[0] + d[0], p_[1] + d[1], p_[2] + d[2]) for p_ in pts[i]]
+    for _ in range(rounds):
+        changed = False
+        order = sorted(range(len(placed)), key=lambda i: (placed[i]["mm"][2], placed[i]["mm"][0], placed[i]["mm"][1]))
+        for i in order:
+            others = [moved(j) for j in range(len(placed)) if j != i]
+            if HAVE_NP:
+                O = np.vstack(others) if others else None
+            else:
+                O = [p_ for o_ in others for p_ in o_]
+
+            def drop():
+                g = _gap(moved(i), O, 2, f)
+                if g > 0.5:
+                    placed[i]["mm"][2] -= g - 0.01
+                    return True
+                return False
+            changed |= drop()
+            for ax in (0, 1):
+                # trượt ngang khi nhấc lên 1 ô (mặt đang tì lên bộ phận dưới không cản), rồi hạ xuống lại
+                d = placed[i]["mm"]
+                keep = list(d)
+                d[2] += f
+                g = _gap(moved(i), O, ax, f)
+                d[2] -= f
+                if g <= 0.5:
+                    continue
+                d[ax] -= g - 0.01
+                drop()
+                if d[2] > keep[2] + 0.5:          # trượt xong lại bị kê cao hơn -> bỏ
+                    d[:] = keep
+                else:
+                    changed = True
+        if not changed:
+            break
+    ext = [0.0, 0.0, 0.0]
+    for i in range(len(placed)):
+        A = moved(i)
+        for a in range(3):
+            m = float(A[:, a].max()) if HAVE_NP else max(p_[a] for p_ in A)
+            ext[a] = max(ext[a], m)
+    return tuple(ext)
+
+
 def footprints(parts, G, rnd=None, limit=24):
     """Các đáy thùng (ô L >= ô W, kèm kích thước thật mm) đáng thử: mặt của mấy bộ phận lớn nhất,
     và các mặt đó nới thêm 1 kích thước của bộ phận khác (xếp cạnh nhau)."""
@@ -939,6 +1067,7 @@ if IN_RHINO:
         G, Gc = grids(o)
         P = mesh_points(m2, min(G["r"] / 3.0, 2.0 * G["zu"]), part["name"]) if o["exact"] else None
         ors = make_orients(P, size_c, G["r"], G["zu"], allowed, o["exact"])
+        part["pc"] = thin_points(P, 4.0 if HAVE_NP else 8.0) if P is not None else None
         part.update({"xf_local": S * A, "size": size_c, "vol": part_volume(ors[0], G["r"], G["zu"]),
                      "orients": ors, "size_mm": size_mm, "f": f, "thin": thin, "coarse": None})
         if Gc:                                       # lưới thô để tìm phương án nhanh
@@ -967,8 +1096,8 @@ if IN_RHINO:
         sz = part["size"]
         T = [sz[perm[a]] * k if sg[a] < 0 else 0.0 for a in range(3)]
         rot = rg.Transform.PlaneToPlane(rg.Plane.WorldXY, rg.Plane(rg.Point3d(T[0], T[1], T[2]), cols[0], cols[1]))
-        mv = rg.Transform.Translation(origin.X + q["x"] * G["r"] * k, origin.Y + q["y"] * G["r"] * k,
-                                      origin.Z + q["z"] * G["zu"] * k)
+        d = q.get("mm") or (q["x"] * G["r"], q["y"] * G["r"], q["z"] * G["zu"])
+        mv = rg.Transform.Translation(origin.X + d[0] * k, origin.Y + d[1] * k, origin.Z + d[2] * k)
         return mv * rot * part["xf_local"]
 
     def copy_part(part, xf, box_no):
@@ -1363,6 +1492,10 @@ if IN_RHINO:
         G, Gc = grids(o)
         coarse = ([p["coarse"] for p in parts], Gc) if Gc else None
         boxes, tried = solve(parts, G, o["budget"], progress, coarse=coarse)
+        Rhino.RhinoApp.SetCommandPrompt("Đang ép sát các bộ phận ...")
+        Rhino.RhinoApp.Wait()
+        for b in boxes:                               # xếp theo ô xong thì đẩy sát theo hình thật
+            b["mm"] = compact_box(b["placed"], G)
         Rhino.RhinoApp.SetCommandPrompt("Command")
 
         # ----- đặt kết quả
