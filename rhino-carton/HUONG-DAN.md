@@ -88,3 +88,42 @@ Hộp thoại nhớ lựa chọn của lần chạy trước (trong cùng một 
 ## Lưu ý
 - Kích thước phôi trên dieline tính theo đường tâm bìa, chỉ là ước tính. Cần đối chiếu với dung sai của xưởng.
 - Nếu file không dùng đơn vị mm, script tự quy đổi; thông số nhập vào vẫn là mm.
+
+---
+
+# XẾP SOFA VÀO THÙNG – `XepSofa.py`
+
+Dùng **trước** `TaoThungCarton.py`: tìm cách xếp các bộ phận sofa tháo rời gọn nhất, rồi (tuỳ chọn) tự tạo thùng cho từng khối hàng.
+
+## Chuẩn bị model
+- Mỗi bộ phận là **1 group**: khung dưới, lưng ghế, tay trái, tay phải, từng đệm ngồi, từng đệm lưng, từng gối tay, chân sofa (mỗi chân 1 group, hoặc vài chân chung 1 group).
+- Đặt tên group có chữ *khung, lưng, tay, đệm ngồi, đệm lưng, gối, chân* thì script tự nhận loại bộ phận (sửa lại được trong bảng).
+- Bộ phận phải là khối (Brep / Extrusion / Mesh / SubD / Block). Khung nên dựng **đúng hình thật** (rỗng gầm, có lòng) để script nhét đệm, gối, chân vào chỗ lõm.
+
+## Cách chạy
+1. `_-ScriptEditor _R "…\XepSofa.py"` → chọn tất cả group bộ phận → Enter.
+2. Bảng **Xếp sofa vào thùng**:
+   - **Bộ phận**: mỗi dòng 1 group – *Loại*, *Loại đệm* (tự điền % nén), *Nén dày %*, *Bóp ngang %*, *Hướng đặt* (mặc định *Mọi hướng*). Thiết lập được nhớ trên đối tượng cho lần sau.
+   - **Giới hạn thùng**: tổng 3 chiều phủ bì (mặc định 2600), độ dày bìa, khe hở → script tự trừ ra tổng 3 chiều tối đa của khối hàng.
+   - **Tính toán**: cỡ ô voxel (mặc định 20 mm), thời gian thử (mặc định 20 s), *Nhét vào chỗ lõm*, *Tự chạy TaoThungCarton*.
+3. Bấm **Xếp hàng**. Dòng lệnh hiện tiến độ; **Esc** để dừng sớm (giữ phương án tốt nhất đến lúc đó).
+4. Kết quả: bản sao các bộ phận (đệm đã nén) xếp bên phải model gốc, mỗi thùng 1 group **XEP SOFA - Thung n**, kèm dòng chữ kích thước khối hàng (layer `Xep sofa::Ghi chu`). Model gốc giữ nguyên.
+5. Nếu tích *Tự chạy TaoThungCarton*: hộp thoại tạo thùng lần lượt hiện cho từng khối hàng (tên PACKAGING tự tăng, loại A1, bìa và khe hở như đã nhập, không chèn lót). File `TaoThungCarton.py` để cùng thư mục; nếu không tìm thấy, script hỏi đường dẫn một lần rồi nhớ.
+
+## Nén đệm
+- **Cách A – theo loại đệm**: chọn trong danh sách (Đệm ngồi mút + bông 12%, Đệm lưng bông / mút vụn 18%, Gối tay bông 20%, Không nén 0%) hoặc sửa số % trực tiếp. Tối đa 40% (không hút chân không).
+- **Cách C – số đo thực tế**: nút *Thêm loại đệm từ số đo thực tế…* → nhập tên, thành phần (vd. *mút D30 100 + bông 20*), **dày tự do** và **dày khi ép tay** → script tính % nén và lưu vào thư viện (`XepSofa_loai_dem.json` trong thư mục người dùng), dùng được cho mọi mẫu sau.
+- Nén theo **chiều mỏng nhất** của đệm; *Bóp ngang* (tuỳ chọn, ≤ 15%) bóp hai chiều còn lại.
+- Đệm thừa chút ít so với ô voxel thì được bóp thêm cho vừa (≤ 35% cạnh ô, tổng không quá 40%) – số % thực tế ghi trong bảng kết quả.
+
+## Script tối ưu thế nào
+- Mỗi bộ phận được chia thành ô lập phương (voxel) theo hình thật. Bộ phận nghiêng (vd. đệm lưng) được tự xoay thẳng trước.
+- Bộ phận được **thả từ trên xuống** như người đóng gói đặt tay, thử 24 hướng xoay, chọn chỗ làm thùng thấp nhất và ít khe hở nhất. Nhờ vậy đệm rơi được vào lòng khung lật ngửa, khung úp được lên trên đệm, chân sofa nhét vào khe còn trống (phụ kiện luôn xếp cuối).
+- Thử nhiều kích thước đáy thùng và nhiều thứ tự xếp trong thời gian cho phép, chọn phương án: **ít thùng nhất** → mỗi thùng phủ bì ≤ giới hạn → **tổng thể tích nhỏ nhất**.
+- Bộ phận tự nó đã vượt giới hạn (vd. khung dài) được 1 thùng riêng ôm sát, vẫn nhét đồ khác vào lòng nó; kết quả ghi ✗.
+- Không có dung sai giữa các bộ phận (xếp sát nhau); sai số chỉ do làm tròn theo ô voxel – ô nhỏ hơn thì sát hơn nhưng chậm hơn.
+
+## Lưu ý
+- Kết quả là **tốt nhất trong số phương án đã thử**, không phải tối ưu tuyệt đối. Tăng thời gian thử nếu muốn tìm thêm.
+- Không có numpy, script vẫn chạy nhưng chậm hơn nhiều (thử được ít phương án hơn). Thêm dòng `# r: numpy` vào đầu file để Rhino tự cài (cần mạng lần đầu).
+- Hình khối hở / lỗi lưới có thể bị coi như khối đặc ở chỗ đó (không nhét được vào lòng).
